@@ -11,7 +11,7 @@ function startSqueezeGame(THREE, RoomEnvironment) {
   let renderer;
   try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});}
   catch(e){const f=$('#fail');f.textContent='这个浏览器没打开 3D（WebGL）。换个浏览器，或者在系统设置里打开硬件加速再试。';f.hidden=false;throw e;}
-  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const dpr=Math.min(window.devicePixelRatio||1,matchMedia('(pointer: coarse)').matches?1.5:2); // iPad 降像素比防主线程卡死
   renderer.setPixelRatio(dpr);
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -31,7 +31,7 @@ function startSqueezeGame(THREE, RoomEnvironment) {
 
   const fingers = new Map();
   const events = {cracks:0, crush:0, land:0, ticks:0, squish:0};
-  let pressId = 0, toyId, model, appleStack, eggModel, appleCount = 1;
+  let pressId = 0, toyId, model, appleStack, eggModel, osmanthusTable, appleCount = 1;
   const nextId = () => ++pressId;
   const getModel = () => model;
   const feedback = createToyFeedback(fingers, () => model?.audio?.stop(true));
@@ -66,7 +66,7 @@ function startSqueezeGame(THREE, RoomEnvironment) {
     }
   }
   function selectToy(id) {
-    if (toyId === 'osmanthus') model.dispose();
+    if (toyId === 'osmanthus' && id !== 'osmanthus') osmanthusTable?.setVisible(false); // 缓存不销毁，切回秒开
     if (toyId === 'apple' && id !== 'apple') appleStack.clear();
     toyId = Object.hasOwn(toys, id) ? id : 'tomato';
     const toy = toys[toyId];
@@ -86,7 +86,8 @@ function startSqueezeGame(THREE, RoomEnvironment) {
         model.scene.background.set(toy.background);
         break;
       case 'osmanthus':
-        model = new OsmanthusTable(THREE, $('#ov'), feedback.output, k => feedback.vibrate('crack', k));
+        model = osmanthusTable ??= new OsmanthusTable(THREE, $('#ov'), feedback.output, k => feedback.vibrate('crack', k));
+        model.setVisible(true);
         break;
       default:
         model = soft;
@@ -109,8 +110,8 @@ function startSqueezeGame(THREE, RoomEnvironment) {
   }
 
   toySelect.addEventListener('change', () => { feedback.unlock(); selectToy(toySelect.value); });
-  $('#resetBtn').addEventListener('click', () => { feedback.unlock(); reset(); });
-  rollButton.addEventListener('click', () => { feedback.unlock(); soft.round(); feedback.squish(0.8); });
+  window.__bindTap($('#resetBtn'), () => { feedback.unlock(); reset(); });
+  window.__bindTap(rollButton, () => { feedback.unlock(); soft.round(); feedback.squish(0.8); });
   $('#sliceControl').addEventListener('change', e => {
     if (toyId !== 'apple' || e.target.name !== 'slices') return;
     appleCount = THREE.MathUtils.clamp(Number(e.target.value), 1, 5);
@@ -136,5 +137,11 @@ function startSqueezeGame(THREE, RoomEnvironment) {
     gestures.draw();
   }
   window.__cuipiReady = true;
+  setTimeout(() => {
+    if (!osmanthusTable) {
+      osmanthusTable = new OsmanthusTable(THREE, $('#ov'), feedback.output, k => feedback.vibrate('crack', k));
+      if (toyId !== 'osmanthus') osmanthusTable.setVisible(false);
+    }
+  }, 3500);
   requestAnimationFrame(frame);
 }

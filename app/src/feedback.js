@@ -140,7 +140,7 @@ function createToyFeedback(fingers, onMute) {
     renderSound();
   }
   for(const t of ['pointerup','touchend','click','keydown'])document.addEventListener(t,unlockAudio,{capture:true,passive:true});
-  soundBtn.addEventListener('click',()=>{
+  window.__bindTap(soundBtn,()=>{
     if(soundOn&&!audioReady()){unlockAudio();return;}
     soundOn=!soundOn;try{localStorage.setItem('cuipi-sound',soundOn?'on':'off');}catch(e){}
     if(soundOn)unlockAudio();
@@ -152,7 +152,7 @@ function createToyFeedback(fingers, onMute) {
   const hapBtn=$('#hapBtn');
   function renderHap(){hapBtn.textContent=hapOn?'震动 开':'震动 关';hapBtn.setAttribute('aria-pressed',String(hapOn));}
   if(isCoarse&&canVibrate){hapBtn.hidden=false;renderHap();}
-  hapBtn.addEventListener('click',()=>{
+  window.__bindTap(hapBtn,()=>{
     hapOn=!hapOn;try{localStorage.setItem('cuipi-hap',hapOn?'on':'off');}catch(e){}
     renderHap();
     if(hapOn&&typeof navigator.vibrate==='function'){try{navigator.vibrate(20);}catch(e){}}   // 打开时震一下，让你知道是什么感觉
