@@ -46,18 +46,14 @@ function createPistachioTopping(THREE, mold, noiseGLSL) {
   let seed=0x51b87a;
   const random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
   // 大块果仁成一小撮，周围是不规则的细屑。坐标以一格巧克力的边长为单位。
-  const layout=[
-    [.35,.55,.088,3],[.30,.28,.075,0],[.49,.38,.068,2],[.43,.145,.052,2],[.62,.14,.053,1],
-    [.205,.435,.047,1],[.56,.265,.036,3],[.49,.67,.034,1],[.29,.77,.029,1],[.83,.225,.038,1],
-    [.24,.165,.031,0],[.64,.37,.026,1],[.74,.085,.025,2],[.69,.59,.027,2],
-    [.315,.171,.031,1],[.17,.12,.030,3],[.57,.54,.028,2],[.75,.36,.027,0],[.46,.49,.022,3]
-  ];
-  for(let attempt=0;layout.length<61&&attempt<340;attempt++){
-    const a=2*Math.PI*random(),d=Math.sqrt(random());
-    const u=.44+.395*d*Math.cos(a),v=.35+.395*d*Math.sin(a);
-    const r=.006+.024*random()**1.6;
-    if(u<.11||v<.06||layout.some(([x,y,s])=>Math.hypot(x-u,y-v)<.76*(s+r)))continue;
-    layout.push([u,v,r,Math.floor(random()*4)]);
+  // 葱花芝麻撒满整块肉面（坐标以整块为单位：横 0~3、纵 0~2），
+  // 大颗粒少、细碎多，像出锅后随手撒的
+  const layout=[];
+  for(let attempt=0;layout.length<150&&attempt<1400;attempt++){
+    const u=.18+2.64*random(),v=.16+1.68*random();
+    const r=.008+.020*random()**1.7;
+    if(layout.some(([x,y,s])=>Math.hypot((x-u)*.82,(y-v)*.82)<.9*(s+r)))continue;
+    layout.push([u,v,r,random()<.42?2:Math.floor(random()*4)]);
   }
   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.80,envMapIntensity:.38});
   material.onBeforeCompile=shader=>{
