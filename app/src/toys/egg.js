@@ -477,6 +477,10 @@ function createBurstEgg(THREE, environment, events) {
     return film;
   }
   const film=makeFilm();
+  // 塑料袋：罩住整颗蛋，热封边在膜裙之外；溏心/碎片都留在袋里
+  const bag=createBagOverlay(THREE,{x:1.16,y0:-1.34,y1:1.34,floor:0,
+    label:'溏心茶叶蛋',zip:true,airGap:0.06,dentDepth:0.05});
+  scene.add(bag.group);
   const kit={width:1.08,depth:1.005};
   let pressure=0, released=0, yolkDrive=0, wake=0, needsRender=true;
   const normals=shell.geo.attributes.normal;
@@ -552,10 +556,13 @@ function createBurstEgg(THREE, environment, events) {
     film.pos.needsUpdate=true; film.geo.computeVertexNormals();
   }
   function updateGeometry() { updateWhite(); updateYolk(); updateShell(); updateFilm(); }
+  let juiceStage=0; // 溏心流出到哪一档了（报爆浆事件用）
   function reset() {
+    juiceStage=0;
     for(const data of [field.dent,field.plastic,field.velocity,field.load,field.dx,field.dy])data.fill(0);
     for(const c of cells){c.open=c.maxOpen=c.dx=c.dy=0;c.broken=false;}
     flow.fill(0);flowGoal.fill(0);pressure=released=yolkDrive=wake=0;
+    bag.reset();bag.update(0.016,[],bagSurface,0);
     updateGeometry(); needsRender=true;
   }
   function surfaceZ(x,y) {
@@ -586,17 +593,28 @@ function createBurstEgg(THREE, environment, events) {
       c.maxOpen=Math.max(c.maxOpen,Math.min(1,.37+(force-c.threshold)*1.95));
     }
   }
+  function bagSurface(x,y){
+    const a=Math.atan2(y,x);
+    if(Math.hypot(x,y)>whiteRadius(a)*1.04)return 0;
+    return Math.max(0,surfaceZ(x,y))+0.02;
+  }
   function advance(dt,fingers) {
     let force=0, yolkPressure=0;
     field.load.fill(0);
     for(const f of fingers) {
       if(!f.tableBody||!topAt(f.sqx,f.sqy)||f.p<=.001)continue;
-      force=Math.min(1,force+f.p*.92);
-      field.press(f.sqx,f.sqy,f.p,1.06);
+      const bp=bagPressCurve(f.p); // 两段阻力：浅压先压袋里空气，深压才压蛋
+      force=Math.min(1,force+bp*.92);
+      field.press(f.sqx,f.sqy,bp,1.06);
       const overYolk=1-smooth(.91,1.22,domeFraction(cx+(f.sqx-cx)/domeSpread(),cy+(f.sqy-cy)/domeSpread()));
-      yolkPressure=Math.min(1,yolkPressure+f.p*overYolk);
-      loadShell(f,overYolk);
+      yolkPressure=Math.min(1,yolkPressure+bp*overYolk);
+      loadShell({...f,p:bp},overYolk);
     }
+    // 袋面跟随：贴合凹陷/空气鼓包/松开波纹/双手外拉拉长
+    const pull=fingers.filter(f=>f.pullGrip&&typeof f.sqx==='number');
+    const span=pull.length>=2?Math.max(...pull.map(f=>f.sqx))-Math.min(...pull.map(f=>f.sqx)):0;
+    const bagActive=bag.update(dt,fingers,bagSurface,span?clamp((span/2-0.55)/0.8,0,1):0);
+    if(bagActive)needsRender=true;
     if(force)wake=1.55;
     if(wake<=0&&!force){
       const dirty=needsRender;needsRender=false;return dirty;
@@ -622,11 +640,14 @@ function createBurstEgg(THREE, environment, events) {
         let feed=0;
         for(let j=0;j<cells.length;j++)feed=Math.max(feed,cells[j].open*feeds[i][j]);
         flowGoal[i]=Math.max(flowGoal[i],outlet[i]*feed*yolkDrive*(.76+.24*force));
-        const step=(flowGoal[i]-flow[i])*(1-Math.exp(-dt*3.4));
+        const step=(flowGoal[i]-flow[i])*(1-Math.exp(-dt*4.2)); // 溏心淌得更痛快
         flow[i]+=step;
         if(step>.00001)dirty=true;
       }
     }
+    // 溏心流出跨过档位就报一股爆浆（咕叽声+碎片+报废进度由主程序接）
+    const juiceMarks=[0.06,0.18,0.34];
+    while(juiceStage<juiceMarks.length&&released>juiceMarks[juiceStage]){juiceStage++;events.juice=(events.juice||0)+1;}
     if(dirty){field.gradients();updateGeometry();}
     needsRender=false;return dirty;
   }
@@ -641,5 +662,6 @@ function createBurstEgg(THREE, environment, events) {
     restingFrame.fitCamera(camera,w,h);
     scene.updateMatrixWorld(true);needsRender=true;
   }
-  return {kit,scene,reset,fit,hit,topAt,surfaceZ,advance};
+  return {kit,scene,reset,fit,hit,topAt,surfaceZ,advance,floorZ:0,
+    get bagBounds(){return {...bag.bounds,ceil:0.98};}};
 }
