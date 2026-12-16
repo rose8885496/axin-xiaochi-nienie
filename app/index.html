@@ -26,7 +26,6 @@
       <button id="hapBtn" type="button" aria-pressed="true" hidden>震动 开</button>
       <select id="toySel" aria-label="选一种小吃"></select>
       <button id="resetBtn" type="button">换一笼</button>
-      <button id="zonesBtn" type="button">解压专区</button>
     </div>
   </header>
   <footer class="bottom">
@@ -49,97 +48,6 @@
     <p id="startP2">先从爆浆小笼包开始：按住它，先整只压扁，再用力面皮就破、汤汁爆出来。摄像头画面只在你的浏览器里处理。</p>
     <div class="acts"><button id="goBtn" class="primary" type="button">打开摄像头</button><button id="mouseBtn" type="button">先用鼠标试试</button></div>
     <p class="msg" id="msg" role="status"></p>
-    <h3 class="zones-title">解压专区 · 二十五样好玩的</h3>
-    <nav aria-label="解压专区">
-      <h4 class="zones-cat">捏捏类</h4>
-      <div class="zones-grid">
-        <a class="zone-card" href="zones/squishy/index.html"><strong>慢回弹捏捏</strong><span>捏下去，慢慢弹回来</span></a>
-        <a class="zone-card" href="zones/pancake/index.html"><strong>捶糍粑</strong><span>捶捶捶，连击攒起来</span></a>
-        <a class="zone-card" href="zones/dough/index.html"><strong>捏面团</strong><span>按出凹痕，撒葱花</span></a>
-        <a class="zone-card" href="zones/butter/index.html"><strong>捏黄油</strong><span>拉长捏扁，脆皮裂响</span></a>
-        <a class="zone-card" href="zones/noodle/index.html"><strong>捏方便面</strong><span>咔嚓咔嚓捏碎它</span></a>
-        <a class="zone-card" href="zones/pomegranate/index.html"><strong>捏石榴</strong><span>捏裂吃籽，爆汁</span></a>
-        <a class="zone-card" href="zones/stretch/index.html"><strong>拽年糕</strong><span>拽长弹回，还能鼓包子</span></a>
-      </div>
-      <h4 class="zones-cat">戳 · 刮 · 撕</h4>
-      <div class="zones-grid">
-        <a class="zone-card" href="zones/pearl/index.html"><strong>戳珍珠</strong><span>划过连戳，啵啵啵</span></a>
-        <a class="zone-card" href="zones/scratch/index.html"><strong>刮奶盖</strong><span>刮开奶盖露珍珠</span></a>
-        <a class="zone-card" href="zones/peel/index.html"><strong>撕奶茶封口膜</strong><span>抓边慢慢撕开</span></a>
-        <a class="zone-card" href="zones/bubble/index.html"><strong>吹奶盖泡泡</strong><span>按住吹大，点破</span></a>
-        <a class="zone-card webgpu-only" hidden" href="zones/melon/index.html"><strong>果冻凉粉</strong><span>戳抖切块，彩蛋款</span></a>
-      </div>
-      <h4 class="zones-cat">切 · 拍 · 砸 · 敲</h4>
-      <div class="zones-grid">
-        <a class="zone-card" href="zones/cut-pat/index.html"><strong>切年糕 · 拍黄瓜</strong><span>滑动切、啪啪拍</span></a>
-        <a class="zone-card" href="zones/tofu/index.html"><strong>切豆腐</strong><span>慢切一片片倒下</span></a>
-        <a class="zone-card" href="zones/smash/index.html"><strong>砸冰糖</strong><span>砸出裂纹碎成渣</span></a>
-        <a class="zone-card" href="zones/wax/index.html"><strong>敲糖葫芦</strong><span>敲裂糖壳吃山楂</span></a>
-        <a class="zone-card" href="zones/eggcrack/index.html"><strong>敲蛋壳</strong><span>敲敲敲，孵小鸡</span></a>
-        <a class="zone-card" href="zones/merit/index.html"><strong>敲茶叶蛋</strong><span>敲一下，烦恼少一点</span></a>
-      </div>
-      <h4 class="zones-cat">流体 · 拉丝 · 撒料</h4>
-      <div class="zones-grid">
-        <a class="zone-card" href="zones/fluid/index.html"><strong>倒奶茶</strong><span>手指搅一搅，整杯转起来</span></a>
-        <a class="zone-card" href="zones/cheese/index.html"><strong>拉丝芝士</strong><span>戳一戳，拉出长丝</span></a>
-        <a class="zone-card" href="zones/sesame/index.html"><strong>撒芝麻</strong><span>倒料堆进碗里</span></a>
-        <a class="zone-card" href="zones/zen/index.html"><strong>耙糖霜</strong><span>耙出纹路，摆红枣</span></a>
-      </div>
-      <h4 class="zones-cat">桌面小玩</h4>
-      <div class="zones-grid">
-        <a class="zone-card" href="zones/keyboard/index.html"><strong>收银大键盘</strong><span>咔哒咔哒点单</span></a>
-        <a class="zone-card" href="zones/merge/index.html"><strong>合成大包子</strong><span>滑一滑，合成满汉全席</span></a>
-        <a class="zone-card" href="zones/spinner/index.html"><strong>糖葫芦陀螺</strong><span>划一圈，转起来</span></a>
-      </div>
-      <div class="zones-grid"><a class="zone-card" href="credits.html"><strong>出处</strong><span>这些玩法从哪来的</span></a></div>
-    </nav>
-  </section>
-  <section class="zones" id="zones" hidden aria-labelledby="zonesTitle">
-    <div class="zones-head"><h2 id="zonesTitle">解压专区</h2><button id="zonesClose" type="button">关掉</button></div>
-    <p>挑一样玩，玩完点大号返回按钮就能回来捏小吃。</p>
-    <nav aria-label="解压专区">
-      <h4 class="zones-cat">捏捏类</h4>
-      <div class="zones-grid">
-        <a class="zone-card" href="zones/squishy/index.html"><strong>慢回弹捏捏</strong><span>捏下去，慢慢弹回来</span></a>
-        <a class="zone-card" href="zones/pancake/index.html"><strong>捶糍粑</strong><span>捶捶捶，连击攒起来</span></a>
-        <a class="zone-card" href="zones/dough/index.html"><strong>捏面团</strong><span>按出凹痕，撒葱花</span></a>
-        <a class="zone-card" href="zones/butter/index.html"><strong>捏黄油</strong><span>拉长捏扁，脆皮裂响</span></a>
-        <a class="zone-card" href="zones/noodle/index.html"><strong>捏方便面</strong><span>咔嚓咔嚓捏碎它</span></a>
-        <a class="zone-card" href="zones/pomegranate/index.html"><strong>捏石榴</strong><span>捏裂吃籽，爆汁</span></a>
-        <a class="zone-card" href="zones/stretch/index.html"><strong>拽年糕</strong><span>拽长弹回，还能鼓包子</span></a>
-      </div>
-      <h4 class="zones-cat">戳 · 刮 · 撕</h4>
-      <div class="zones-grid">
-        <a class="zone-card" href="zones/pearl/index.html"><strong>戳珍珠</strong><span>划过连戳，啵啵啵</span></a>
-        <a class="zone-card" href="zones/scratch/index.html"><strong>刮奶盖</strong><span>刮开奶盖露珍珠</span></a>
-        <a class="zone-card" href="zones/peel/index.html"><strong>撕奶茶封口膜</strong><span>抓边慢慢撕开</span></a>
-        <a class="zone-card" href="zones/bubble/index.html"><strong>吹奶盖泡泡</strong><span>按住吹大，点破</span></a>
-        <a class="zone-card webgpu-only" hidden" href="zones/melon/index.html"><strong>果冻凉粉</strong><span>戳抖切块，彩蛋款</span></a>
-      </div>
-      <h4 class="zones-cat">切 · 拍 · 砸 · 敲</h4>
-      <div class="zones-grid">
-        <a class="zone-card" href="zones/cut-pat/index.html"><strong>切年糕 · 拍黄瓜</strong><span>滑动切、啪啪拍</span></a>
-        <a class="zone-card" href="zones/tofu/index.html"><strong>切豆腐</strong><span>慢切一片片倒下</span></a>
-        <a class="zone-card" href="zones/smash/index.html"><strong>砸冰糖</strong><span>砸出裂纹碎成渣</span></a>
-        <a class="zone-card" href="zones/wax/index.html"><strong>敲糖葫芦</strong><span>敲裂糖壳吃山楂</span></a>
-        <a class="zone-card" href="zones/eggcrack/index.html"><strong>敲蛋壳</strong><span>敲敲敲，孵小鸡</span></a>
-        <a class="zone-card" href="zones/merit/index.html"><strong>敲茶叶蛋</strong><span>敲一下，烦恼少一点</span></a>
-      </div>
-      <h4 class="zones-cat">流体 · 拉丝 · 撒料</h4>
-      <div class="zones-grid">
-        <a class="zone-card" href="zones/fluid/index.html"><strong>倒奶茶</strong><span>手指搅一搅，整杯转起来</span></a>
-        <a class="zone-card" href="zones/cheese/index.html"><strong>拉丝芝士</strong><span>戳一戳，拉出长丝</span></a>
-        <a class="zone-card" href="zones/sesame/index.html"><strong>撒芝麻</strong><span>倒料堆进碗里</span></a>
-        <a class="zone-card" href="zones/zen/index.html"><strong>耙糖霜</strong><span>耙出纹路，摆红枣</span></a>
-      </div>
-      <h4 class="zones-cat">桌面小玩</h4>
-      <div class="zones-grid">
-        <a class="zone-card" href="zones/keyboard/index.html"><strong>收银大键盘</strong><span>咔哒咔哒点单</span></a>
-        <a class="zone-card" href="zones/merge/index.html"><strong>合成大包子</strong><span>滑一滑，合成满汉全席</span></a>
-        <a class="zone-card" href="zones/spinner/index.html"><strong>糖葫芦陀螺</strong><span>划一圈，转起来</span></a>
-      </div>
-      <div class="zones-grid"><a class="zone-card" href="credits.html"><strong>出处</strong><span>这些玩法从哪来的</span></a></div>
-    </nav>
   </section>
   <p class="fail" id="fail" hidden>3D 场景未能启动。请完整解压项目，用启动脚本打开，并确认浏览器已启用图形加速。</p>
 </div>
@@ -148,18 +56,18 @@
 <!-- 不用 importmap：Safari 只认静态 importmap，动态插入会被忽略导致 three 加载失败。启动模块用相对路径 import。 -->
 <script>
 // 3D 启动状态：WebGL 不可用立刻友好提示；只是载入慢先说在载入，超时才算失败。
-// 提示是顶部横幅（见 style.css .fail），不遮开始页的解压专区标题，专区链接照常能点。
+// 提示是顶部横幅（见 style.css .fail），不遮开始页。
 (function(){
   var fail=document.getElementById('fail');
   function showFail(text){if(!fail)return;fail.textContent=text;fail.hidden=false;}
   window.__showCuipiFail=showFail;
   // 只查 WebGL2 接口是否存在，不真建上下文：iOS 上探测上下文释放是异步的，会挤占主渲染器配额。
-  if(!window.WebGL2RenderingContext){window.__cuipiFailed=true;showFail('这个浏览器没打开 3D（WebGL），原六款捏不了。换个浏览器，或在系统设置里打开硬件加速再试；下面的解压专区还能玩。');}
+  if(!window.WebGL2RenderingContext){window.__cuipiFailed=true;showFail('这个浏览器没打开 3D（WebGL），原六款捏不了。换个浏览器，或在系统设置里打开硬件加速再试。');}
   setTimeout(function(){
-    if(!window.__cuipiReady&&!window.__cuipiFailed)showFail('3D 还在载入，网络慢时要多等一会儿；下面的解压专区可以先玩。');
+    if(!window.__cuipiReady&&!window.__cuipiFailed)showFail('3D 还在载入，网络慢时要多等一会儿。');
   },12000);
   setTimeout(function(){
-    if(!window.__cuipiReady&&!window.__cuipiFailed){window.__cuipiFailed=true;showFail('3D 场景未能启动。请完整解压项目，用启动脚本打开，并确认浏览器已启用图形加速；下面的解压专区还能玩。');}
+    if(!window.__cuipiReady&&!window.__cuipiFailed){window.__cuipiFailed=true;showFail('3D 场景未能启动。请完整解压项目，用启动脚本打开，并确认浏览器已启用图形加速。');}
   },35000);
 })();
 </script>
@@ -180,10 +88,6 @@ window.__bindTap=function(el,fn){
     window.__startChoice='camera';
     if(msg)msg.textContent='正在载入，稍等一下再点「打开摄像头」…';
   });
-  if(navigator.gpu){document.querySelectorAll('.webgpu-only').forEach(function(el){el.hidden=false;});}
-  var zones=document.getElementById('zones');
-  window.__bindTap(document.getElementById('zonesBtn'),function(){zones.hidden=false;});
-  window.__bindTap(document.getElementById('zonesClose'),function(){zones.hidden=true;});
 })();
 </script>
 <script src="src/framing.js"></script>
@@ -260,7 +164,7 @@ import(threeUrl).then(THREE => {
   if (window.__cuipiReady) return;
   const alreadyFailed = window.__cuipiFailed;
   window.__cuipiFailed = true;
-  if (!alreadyFailed) window.__showCuipiFail('3D 场景未能启动。请完整解压项目，用启动脚本打开，并确认浏览器已启用图形加速；下面的解压专区还能玩。');
+  if (!alreadyFailed) window.__showCuipiFail('3D 场景未能启动。请完整解压项目，用启动脚本打开，并确认浏览器已启用图形加速。');
 });
 </script>
 </body>

@@ -43,7 +43,7 @@ body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--f-body);overflow:
 .start button[disabled]{opacity:.5;cursor:default}
 .start .msg{margin:12px 0 0;font-size:13px;color:var(--ink);min-height:1.5em}
 .start .msg.err{color:#B5651D}
-/* 失败/载入提示是顶部横幅，不再居中盖住开始页与解压专区标题；不挡点击，专区链接照常能点 */
+/* 失败/载入提示是顶部横幅，不再居中盖住开始页 */
 .fail{position:absolute;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);width:min(560px,calc(100% - 32px));text-align:center;font-size:14px;line-height:1.6;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px;box-shadow:0 10px 32px rgba(31,42,38,.14);pointer-events:none;margin:0}
 #hap{position:fixed;left:-300px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
 @media (max-height:600px){.preview{left:20px;right:auto}}
@@ -102,40 +102,20 @@ body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--f-body);overflow:
   var(--bg)}
 #gl{z-index:1}#ov{z-index:2}.rings{z-index:3}.osmanthus-layer{z-index:1}
 
-/* v3 解压专区菜单 + iPad 大按钮适配（按钮≥56px，手指好按） */
+/* iPad 大按钮适配（按钮≥56px，手指好按） */
 .top{padding:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 16px max(20px,env(safe-area-inset-left))}
 .bottom{padding-bottom:max(18px,env(safe-area-inset-bottom))}
 .start{width:min(620px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;-webkit-overflow-scrolling:touch}
-.zones-title{margin:18px 0 10px;font-size:16px}
-.zones-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
-.zone-card{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:76px;padding:12px 16px;
-  background:#FFF6E8;border:1.5px solid var(--line);border-radius:16px;color:var(--ink);text-decoration:none;
-  touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.zone-card strong{font-size:17px}
-.zone-card span{font-size:13px;color:var(--muted)}
-.zone-card:active{background:#FFE9C9;border-color:var(--accent)}
-.zones{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:12;
-  width:min(680px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;-webkit-overflow-scrolling:touch;
-  background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 16px 48px rgba(31,42,38,.16)}
-.zones-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.zones-head h2{margin:0;font-size:20px}
-.zones-head button{font:inherit;font-size:15px;min-height:56px;padding:0 22px;border-radius:999px;
-  border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;touch-action:manipulation}
-.zones p{color:var(--muted);margin:8px 0 14px}
 @media (pointer:coarse){
   .btns :is(button,select){min-height:56px;padding:0 18px;font-size:15px}
   .start button{min-height:60px;padding:14px 26px;font-size:16px}
   .roll{min-height:56px;padding:0 28px;font-size:16px}
   .slice-counts span{min-width:52px;min-height:52px}
-  .zone-card{min-height:88px}
   .brand h1{font-size:24px}.brand p{font-size:15px}
 }
 @media (min-width:768px) and (pointer:coarse){
-  .zones-grid{grid-template-columns:repeat(3,1fr)}
   .start{width:min(720px,calc(100% - 48px))}
-  .zone-card strong{font-size:18px}
 }
-@media (max-width:600px){.zones-grid{grid-template-columns:repeat(2,1fr)}.zone-card{min-height:80px;padding:10px 12px}}
 
 /* v4 手机顶栏：上下两行，按钮横排铺满，绝不右侧竖列遮挡 */
 @media (max-width:600px){
@@ -154,5 +134,3 @@ body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--f-body);overflow:
   .btns{flex:1;justify-content:flex-end}
 }
 
-.zones-cat{margin:16px 0 8px;font-size:15px;color:#8F2D16}
-.zones nav .zones-grid{margin-bottom:4px}
