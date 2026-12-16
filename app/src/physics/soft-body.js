@@ -161,6 +161,27 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
   function calibrate(){
     for(const j of joints){qconjMul(pieces[j.a].q,pieces[j.b].q,j.qr);j.sep0=jointSep(j);}
   }
+  // 在手指按压点局部逐步破开糖衣/脆壳。此函数必须存在于 candySkin 路径，
+  // 否则触发局部表皮破裂时会抛出 ReferenceError，导致整帧 3D 更新中断。
+  function breakCrustAt(x,y,soft=true){
+    const radius=soft?0.34:0.27;
+    const radius2=radius*radius;
+    let cracked=0;
+    for(const j of joints){
+      if(j.cracked)continue;
+      const i=3*j.anchor;
+      const dx=points[i]-x,dy=points[i+1]-y;
+      const d2=dx*dx+dy*dy;
+      if(d2>radius2)continue;
+      // 每次只裂开受压点附近的一小部分连接，避免一按整片碎掉。
+      const chance=(1-d2/radius2);
+      if(chance>0.28&&cracked<7){
+        crackJoint(j);
+        cracked++;
+      }
+    }
+    return cracked;
+  }
   function crackJoint(j){
     j.cracked=true;
     const A=pieces[j.a],B=pieces[j.b];
