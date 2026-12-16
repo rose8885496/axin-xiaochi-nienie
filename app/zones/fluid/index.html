@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>倒奶茶·搅一搅</title>
+<link rel="icon" href="data:,">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;overscroll-behavior:none}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:linear-gradient(180deg,#fff6e8,#ffe8cf);color:#5a3418;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  }
+  .page{
+    height:100dvh;display:grid;grid-template-rows:auto 1fr auto;
+    padding:calc(env(safe-area-inset-top,0px) + 10px) calc(env(safe-area-inset-right,0px) + 12px)
+            calc(env(safe-area-inset-bottom,0px) + 10px) calc(env(safe-area-inset-left,0px) + 12px);
+    gap:8px;max-width:1200px;margin:0 auto;
+  }
+  header{display:flex;align-items:center;gap:12px;min-height:60px}
+  .back{
+    flex:0 0 auto;min-height:60px;min-width:112px;padding:10px 18px;
+    display:inline-flex;align-items:center;justify-content:center;
+    background:#5a3418;color:#ffe9c9;text-decoration:none;font-size:19px;font-weight:700;
+    border-radius:16px;box-shadow:0 3px 0 #3a200c;touch-action:manipulation;
+  }
+  .back:active{transform:translateY(2px);box-shadow:0 1px 0 #3a200c}
+  .titlebox{flex:1 1 auto;min-width:0}
+  h1{font-size:clamp(22px,4.5vw,36px);margin:0;line-height:1.15}
+  .sub{margin:2px 0 0;font-size:clamp(13px,2.4vw,17px);color:#96683c}
+  /* 杯子：外框当杯壁，底部收窄一点，像一只大奶茶杯 */
+  .cup{
+    position:relative;min-height:0;
+    border-radius:18px 18px 44px 44px / 18px 18px 60px 60px;
+    padding:10px 10px 34px;
+    background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,244,224,.55));
+    box-shadow:inset 0 0 0 4px rgba(180,120,60,.55),inset 0 -18px 28px rgba(180,120,60,.18),0 8px 22px rgba(122,68,0,.16);
+  }
+  .stage{
+    position:relative;height:100%;min-height:0;overflow:hidden;
+    border-radius:12px 12px 34px 34px / 12px 12px 48px 48px;
+    background:#fff3df;box-shadow:inset 0 0 0 2px rgba(180,120,60,.35);
+  }
+  canvas{
+    display:block;width:100%;height:100%;touch-action:none;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  }
+  /* 吸管：纯装饰，不挡手指 */
+  .straw{
+    position:absolute;top:-6px;right:12%;width:26px;height:38%;min-height:90px;
+    transform:rotate(14deg);transform-origin:top center;pointer-events:none;z-index:3;
+    border-radius:8px;opacity:.92;
+    background:repeating-linear-gradient(180deg,#ff8fa3 0 16px,#fff 16px 32px);
+    box-shadow:inset -4px 0 6px rgba(0,0,0,.15),2px 2px 6px rgba(0,0,0,.12);
+  }
+  /* 杯底珍珠 */
+  .pearls{
+    position:absolute;left:14px;right:14px;bottom:6px;height:24px;z-index:3;
+    display:flex;justify-content:space-around;align-items:flex-end;pointer-events:none;
+  }
+  .pearls i{
+    width:22px;height:22px;border-radius:50%;flex:0 0 auto;
+    background:radial-gradient(circle at 35% 30%,#8a5a33,#3a200c 70%);
+    box-shadow:inset -2px -3px 5px rgba(0,0,0,.5);
+  }
+  .hint{
+    position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:4;
+    max-width:92%;text-align:center;pointer-events:none;
+    background:rgba(255,250,240,.92);border:2px solid #e0aa6e;border-radius:999px;
+    padding:8px 18px;font-size:clamp(15px,2.8vw,20px);font-weight:700;color:#7a4a1e;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .overlay{
+    position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;
+    text-align:center;padding:24px;background:rgba(255,246,232,.94);
+    font-size:clamp(17px,3.4vw,24px);font-weight:700;line-height:1.6;color:#7a4a1e;
+  }
+  .overlay[hidden]{display:none}
+  footer{display:grid;gap:6px}
+  .flavors{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  .flavors button{
+    font:inherit;cursor:pointer;border:3px solid transparent;border-radius:16px;font-weight:800;
+    min-height:60px;min-width:60px;flex:1 1 150px;max-width:300px;
+    padding:10px 18px;font-size:19px;color:#fff;touch-action:manipulation;
+    box-shadow:0 3px 0 rgba(0,0,0,.28);
+  }
+  .flavors button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.28)}
+  .flavors button:focus-visible,.back:focus-visible{outline:4px solid #5a3418;outline-offset:2px}
+  .flavors button[aria-pressed="true"]{border-color:#fff;outline:3px solid #5a3418;outline-offset:1px}
+  #flavorTea{background:linear-gradient(180deg,#c98a4b,#9a5a24)}
+  #flavorMatcha{background:linear-gradient(180deg,#8fbf5a,#5d8a33)}
+  #flavorBerry{background:linear-gradient(180deg,#ff9eb5,#e55d84)}
+  .credit{margin:0;text-align:center;font-size:12px;color:#a37a4d;line-height:1.5}
+  .credit a{color:#8a5a24}
+  @media (max-height:560px){
+    .sub{display:none}
+    .cup{padding-bottom:26px}
+    .pearls i{width:17px;height:17px}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <a class="back" href="../../index.html">← 返回</a>
+    <div class="titlebox">
+      <h1>倒奶茶·搅一搅</h1>
+      <p class="sub">手指在杯子里划一划，奶茶就转起来啦，几根手指一起搅也行。</p>
+    </div>
+  </header>
+
+  <div class="cup">
+    <div class="straw" aria-hidden="true"></div>
+    <div class="stage" id="stage">
+      <canvas id="gl" aria-label="奶茶流体画布，用手指划动搅一搅"></canvas>
+      <div class="hint" id="hint">👆 在杯子里划一划，搅出小漩涡</div>
+      <div class="overlay" id="overlay">奶茶正在倒进杯子里，稍等一下…</div>
+    </div>
+    <div class="pearls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+
+  <footer>
+    <div class="flavors" role="group" aria-label="选口味">
+      <button type="button" id="flavorTea" data-flavor="tea" aria-pressed="true">🧋 奶茶棕</button>
+      <button type="button" id="flavorMatcha" data-flavor="matcha" aria-pressed="false">🍵 抹茶绿</button>
+      <button type="button" id="flavorBerry" data-flavor="berry" aria-pressed="false">🍓 草莓粉</button>
+    </div>
+    <p class="credit">玩法灵感来自开源项目
+      <a href="https://github.com/PavelDoGreat/WebGL-Fluid-Simulation" target="_blank" rel="noopener">PavelDoGreat/WebGL-Fluid-Simulation</a>
+      （MIT）；本页流体为原创实现，未复制上游代码。</p>
+  </footer>
+</div>
+
+<script>
+'use strict';
+(function () {
+  var canvas = document.getElementById('gl');
+  var stage = document.getElementById('stage');
+  var overlay = document.getElementById('overlay');
+  var hint = document.getElementById('hint');
+
+  /* ---------- 口味 ---------- */
+  // 染料色（线性-ish 的 RGB，数值压低一点免得糊成一片）
+  var FLAVORS = {
+    tea:    { dye: [0.42, 0.20, 0.06], splat: [0.55, 0.27, 0.09] },
+    matcha: { dye: [0.16, 0.38, 0.08], splat: [0.22, 0.50, 0.12] },
+    berry:  { dye: [0.55, 0.14, 0.24], splat: [0.72, 0.20, 0.34] }
+  };
+  var flavor = FLAVORS.tea;
+
+  /* ---------- 参数（降配，保 iPad 流畅） ---------- */
+  var SIM_LONG = 88;        // 速度场长边 64–96 之间
+  var DYE_LONG = 512;       // 染料场长边
+  var PRESSURE_ITERS = 12;  // 压力迭代 10–12
+  var VEL_DECAY = 0.25;     // 速度衰减 /秒
+  var DYE_DECAY = 0.12;     // 染料慢慢变淡 /秒
+  var CURL = 14;            // 涡旋强度
+  var SPLAT_RADIUS = 0.0035;
+  var SPLAT_FORCE = 5200;
+
+  function fail(msg) {
+    overlay.hidden = false;
+    overlay.textContent = msg;
+  }
+
+  var gl = null;
+  try {
+    gl = canvas.getContext('webgl', { alpha: false, depth: false, stencil: false, antialias: false }) ||
+         canvas.getContext('experimental-webgl', { alpha: false, depth: false, stencil: false, antialias: false });
+  } catch (e) { gl = null; }
+  if (!gl) {
+    fail('哎呀，这个浏览器开不了 WebGL，奶茶搅不起来。换 Safari 或新一点的浏览器再试试吧。');
+    return;
+  }
+
+  /* ---------- 纹理格式：优先半浮点，退浮点，再退字节 ---------- */
+  function pickFormat() {
+    var halfExt = gl.getExtension('OES_texture_half_float');
+    var halfLin = gl.getExtension('OES_texture_half_float_linear');
+    gl.getExtension('EXT_color_buffer_half_float');
+    if (halfExt) {
+      return { type: halfExt.HALF_FLOAT_OES, filter: halfLin ? gl.LINEAR : gl.NEAREST };
+    }
+    var floatLin = gl.getExtension('OES_texture_float_linear');
+    gl.getExtension('OES_texture_float');
+    gl.getExtension('WEBGL_color_buffer_float');
+    // 探一下浮点 FBO 能不能用
+    var tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 4, 4, 0, gl.RGBA, gl.FLOAT, null);
+    var fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    var ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fbo); gl.deleteTexture(tex);
+    if (ok) return { type: gl.FLOAT, filter: floatLin ? gl.LINEAR : gl.NEAREST };
+    return { type: gl.UNSIGNED_BYTE, filter: gl.LINEAR };
+  }
+  var FMT = pickFormat();
+
+  /* ---------- 着色器（原创 stable fluids） ---------- */
+  var VERT = [
+    'attribute vec2 aPos;',
+    'varying vec2 vUv;',
+    'varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;',
+    'uniform vec2 uTexel;',
+    'void main(){',
+    '  vUv = aPos * 0.5 + 0.5;',
+    '  vL = vUv - vec2(uTexel.x, 0.0);',
+    '  vR = vUv + vec2(uTexel.x, 0.0);',
+    '  vT = vUv + vec2(0.0, uTexel.y);',
+    '  vB = vUv - vec2(0.0, uTexel.y);',
+    '  gl_Position = vec4(aPos, 0.0, 1.0);',
+    '}'
+  ].join('\n');
+
+  function frag(body) {
+    return 'precision highp float;\nprecision highp sampler2D;\n' +
+      'varying vec2 vUv; varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;\n' + body;
+  }
+
+  var SHADERS = {
+    copy: frag(
+      'uniform sampler2D uTex;' +
+      'void main(){ gl_FragColor = texture2D(uTex, vUv); }'),
+    clear: frag(
+      'uniform sampler2D uTex; uniform float uValue;' +
+      'void main(){ gl_FragColor = uValue * texture2D(uTex, vUv); }'),
+    splat: frag(
+      'uniform sampler2D uTarget; uniform float uAspect;' +
+      'uniform vec3 uColor; uniform vec2 uPoint; uniform float uRadius;' +
+      'void main(){' +
+      '  vec2 p = vUv - uPoint; p.x *= uAspect;' +
+      '  float fall = exp(-dot(p, p) / uRadius);' +
+      '  vec3 base = texture2D(uTarget, vUv).xyz;' +
+      '  gl_FragColor = vec4(base + fall * uColor, 1.0);' +
+      '}'),
+    advection: frag(
+      'uniform sampler2D uVelocity; uniform sampler2D uSource;' +
+      'uniform vec2 uTexel; uniform float uDt; uniform float uDecay;' +
+      'void main(){' +
+      '  vec2 vel = texture2D(uVelocity, vUv).xy;' +
+      '  vec2 coord = vUv - uDt * vel * uTexel;' +
+      '  gl_FragColor = uDecay * texture2D(uSource, coord);' +
+      '  gl_FragColor.a = 1.0;' +
+      '}'),
+    divergence: frag(
+      'uniform sampler2D uVelocity;' +
+      'void main(){' +
+      '  float l = texture2D(uVelocity, vL).x;' +
+      '  float r = texture2D(uVelocity, vR).x;' +
+      '  float t = texture2D(uVelocity, vT).y;' +
+      '  float b = texture2D(uVelocity, vB).y;' +
+      '  vec2 c = texture2D(uVelocity, vUv).xy;' +
+      '  if (vL.x < 0.0) l = -c.x;' +
+      '  if (vR.x > 1.0) r = -c.x;' +
+      '  if (vT.y > 1.0) t = -c.y;' +
+      '  if (vB.y < 0.0) b = -c.y;' +
+      '  gl_FragColor = vec4(0.5 * (r - l + t - b), 0.0, 0.0, 1.0);' +
+      '}'),
+    curl: frag(
+      'uniform sampler2D uVelocity;' +
+      'void main(){' +
+      '  float l = texture2D(uVelocity, vL).y;' +
+      '  float r = texture2D(uVelocity, vR).y;' +
+      '  float t = texture2D(uVelocity, vT).x;' +
+      '  float b = texture2D(uVelocity, vB).x;' +
+      '  gl_FragColor = vec4(0.5 * (r - l - t + b), 0.0, 0.0, 1.0);' +
+      '}'),
+    vorticity: frag(
+      'uniform sampler2D uVelocity; uniform sampler2D uCurl;' +
+      'uniform float uCurlAmt; uniform float uDt;' +
+      'void main(){' +
+      '  float l = texture2D(uCurl, vL).x;' +
+      '  float r = texture2D(uCurl, vR).x;' +
+      '  float t = texture2D(uCurl, vT).x;' +
+      '  float b = texture2D(uCurl, vB).x;' +
+      '  float c = texture2D(uCurl, vUv).x;' +
+      '  vec2 force = 0.5 * vec2(abs(t) - abs(b), abs(r) - abs(l));' +
+      '  force /= length(force) + 0.0001;' +
+      '  force *= uCurlAmt * c;' +
+      '  force.y *= -1.0;' +
+      '  vec2 vel = texture2D(uVelocity, vUv).xy;' +
+      '  gl_FragColor = vec4(vel + force * uDt, 0.0, 1.0);' +
+      '}'),
+    pressure: frag(
+      'uniform sampler2D uPressure; uniform sampler2D uDivergence;' +
+      'void main(){' +
+      '  float l = texture2D(uPressure, vL).x;' +
+      '  float r = texture2D(uPressure, vR).x;' +
+      '  float t = texture2D(uPressure, vT).x;' +
+      '  float b = texture2D(uPressure, vB).x;' +
+      '  float div = texture2D(uDivergence, vUv).x;' +
+      '  gl_FragColor = vec4((l + r + b + t - div) * 0.25, 0.0, 0.0, 1.0);' +
+      '}'),
+    gradient: frag(
+      'uniform sampler2D uPressure; uniform sampler2D uVelocity;' +
+      'void main(){' +
+      '  float l = texture2D(uPressure, vL).x;' +
+      '  float r = texture2D(uPressure, vR).x;' +
+      '  float t = texture2D(uPressure, vT).x;' +
+      '  float b = texture2D(uPressure, vB).x;' +
+      '  vec2 vel = texture2D(uVelocity, vUv).xy;' +
+      '  vel -= vec2(r - l, t - b);' +
+      '  gl_FragColor = vec4(vel, 0.0, 1.0);' +
+      '}'),
+    display: frag(
+      'uniform sampler2D uDye;' +
+      'void main(){' +
+      '  vec3 dye = texture2D(uDye, vUv).rgb;' +
+      // 奶白底色，染料像倒进奶里的茶汤一样透出来
+      '  vec3 milk = vec3(1.0, 0.95, 0.86);' +
+      '  vec3 col = milk * exp(-dye * 1.6);' +
+      // 边缘压暗一点，有杯壁的影子
+      '  vec2 q = vUv - 0.5;' +
+      '  col *= 1.0 - 0.16 * dot(q, q) * 2.2;' +
+      '  gl_FragColor = vec4(col, 1.0);' +
+      '}')
+  };
+
+  function compile(type, src) {
+    var sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      throw new Error(gl.getShaderInfoLog(sh) || 'shader compile failed');
+    }
+    return sh;
+  }
+  function makeProgram(fragSrc) {
+    var prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fragSrc));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(prog) || 'program link failed');
+    }
+    var uniforms = {};
+    var count = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
+    for (var i = 0; i < count; i++) {
+      var info = gl.getActiveUniform(prog, i);
+      uniforms[info.name] = gl.getUniformLocation(prog, info.name);
+    }
+    return { prog: prog, uniforms: uniforms };
+  }
+
+  var programs = {};
+  try {
+    for (var name in SHADERS) programs[name] = makeProgram(SHADERS[name]);
+  } catch (e) {
+    fail('奶茶没调好（图形程序出错），刷新一下页面再试试吧。');
+    return;
+  }
+
+  /* 全屏四边形 */
+  var quad = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, -1, 1, 1, 1, 1, -1]), gl.STATIC_DRAW);
+  var indexBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuf);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0, 1, 2, 0, 2, 3]), gl.STATIC_DRAW);
+
+  function blit(target, w, h) {
+    if (target) {
+      gl.viewport(0, 0, w, h);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+    } else {
+      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+  }
+  function useProgram(p, texelX, texelY) {
+    gl.useProgram(p.prog);
+    if (p.uniforms.uTexel) gl.uniform2f(p.uniforms.uTexel, texelX, texelY);
+    var loc = gl.getAttribLocation(p.prog, 'aPos');
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuf);
+  }
+  function bindTex(unit, tex, location) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform1i(location, unit);
+  }
+
+  /* ---------- FBO ---------- */
+  function createFBO(w, h) {
+    gl.activeTexture(gl.TEXTURE0);
+    var tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, FMT.filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, FMT.filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, FMT.type, null);
+    var fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    return {
+      tex: tex, fbo: fbo, w: w, h: h,
+      texelX: 1 / w, texelY: 1 / h,
+      attach: function (unit) {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, this.tex);
+        return unit;
+      }
+    };
+  }
+  function createDouble(w, h) {
+    var a = createFBO(w, h), b = createFBO(w, h);
+    return {
+      w: w, h: h, texelX: 1 / w, texelY: 1 / h,
+      get read() { return a; },
+      get write() { return b; },
+      swap: function () { var t = a; a = b; b = t; },
+      dispose: function () {
+        [a, b].forEach(function (f) { gl.deleteTexture(f.tex); gl.deleteFramebuffer(f.fbo); });
+      }
+    };
+  }
+
+  function dimsFor(longSide, aspect) {
+    var w, h;
+    if (aspect >= 1) { w = longSide; h = Math.max(8, Math.round(longSide / aspect)); }
+    else { h = longSide; w = Math.max(8, Math.round(longSide * aspect)); }
+    return { w: w, h: h };
+  }
+
+  var velocity = null, dye = null, divergence = null, curlFBO = null, pressure = null;
+
+  function initFields() {
+    var rect = stage.getBoundingClientRect();
+    var aspect = Math.max(0.2, rect.width / Math.max(1, rect.height));
+    var sim = dimsFor(SIM_LONG, aspect);
+    var dyeD = dimsFor(DYE_LONG, aspect);
+    [velocity, dye, pressure].forEach(function (d) { if (d) d.dispose(); });
+    [divergence, curlFBO].forEach(function (f) {
+      if (f) { gl.deleteTexture(f.tex); gl.deleteFramebuffer(f.fbo); }
+    });
+    velocity = createDouble(sim.w, sim.h);
+    dye = createDouble(dyeD.w, dyeD.h);
+    pressure = createDouble(sim.w, sim.h);
+    divergence = createFBO(sim.w, sim.h);
+    curlFBO = createFBO(sim.w, sim.h);
+  }
+
+  /* ---------- 搅动：往速度场和染料场各拍一团 ---------- */
+  var aspectNow = 1;
+  function splat(x, y, dx, dy, color) {
+    var p = programs.splat;
+    useProgram(p, velocity.texelX, velocity.texelY);
+    gl.uniform1f(p.uniforms.uAspect, aspectNow);
+    gl.uniform2f(p.uniforms.uPoint, x, y);
+    gl.uniform1f(p.uniforms.uRadius, SPLAT_RADIUS);
+    gl.uniform3f(p.uniforms.uColor, dx, dy, 0);
+    bindTex(0, velocity.read.tex, p.uniforms.uTarget);
+    blit(velocity.write.fbo, velocity.w, velocity.h);
+    velocity.swap();
+
+    gl.uniform3f(p.uniforms.uColor, color[0], color[1], color[2]);
+    bindTex(0, dye.read.tex, p.uniforms.uTarget);
+    blit(dye.write.fbo, dye.w, dye.h);
+    dye.swap();
+  }
+
+  function seed() {
+    // 开场先倒几团，让杯子一进来就有得看
+    var spots = [
+      [0.30, 0.62, 260, -140], [0.68, 0.40, -240, 160],
+      [0.50, 0.72, 120, -220], [0.42, 0.30, -160, -120]
+    ];
+    for (var i = 0; i < spots.length; i++) {
+      var s = spots[i];
+      splat(s[0], s[1], s[2], s[3], flavor.dye);
+    }
+  }
+
+  /* ---------- 一帧模拟 ---------- */
+  function step(dt) {
+    gl.disable(gl.BLEND);
+
+    // 涡旋：让转圈自己维持一会儿
+    var p = programs.curl;
+    useProgram(p, velocity.texelX, velocity.texelY);
+    bindTex(0, velocity.read.tex, p.uniforms.uVelocity);
+    blit(curlFBO.fbo, velocity.w, velocity.h);
+
+    p = programs.vorticity;
+    useProgram(p, velocity.texelX, velocity.texelY);
+    bindTex(0, velocity.read.tex, p.uniforms.uVelocity);
+    bindTex(1, curlFBO.tex, p.uniforms.uCurl);
+    gl.uniform1f(p.uniforms.uCurlAmt, CURL);
+    gl.uniform1f(p.uniforms.uDt, dt);
+    blit(velocity.write.fbo, velocity.w, velocity.h);
+    velocity.swap();
+
+    // 散度
+    p = programs.divergence;
+    useProgram(p, velocity.texelX, velocity.texelY);
+    bindTex(0, velocity.read.tex, p.uniforms.uVelocity);
+    blit(divergence.fbo, velocity.w, velocity.h);
+
+    // 压力先衰减一点，再迭代求解
+    p = programs.clear;
+    useProgram(p, pressure.texelX, pressure.texelY);
+    bindTex(0, pressure.read.tex, p.uniforms.uTex);
+    gl.uniform1f(p.uniforms.uValue, 0.8);
+    blit(pressure.write.fbo, pressure.w, pressure.h);
+    pressure.swap();
+
+    p = programs.pressure;
+    useProgram(p, pressure.texelX, pressure.texelY);
+    bindTex(1, divergence.tex, p.uniforms.uDivergence);
+    for (var i = 0; i < PRESSURE_ITERS; i++) {
+      bindTex(0, pressure.read.tex, p.uniforms.uPressure);
+      blit(pressure.write.fbo, pressure.w, pressure.h);
+      pressure.swap();
+    }
+
+    // 减掉压力梯度，得到无散速度
+    p = programs.gradient;
+    useProgram(p, velocity.texelX, velocity.texelY);
+    bindTex(0, pressure.read.tex, p.uniforms.uPressure);
+    bindTex(1, velocity.read.tex, p.uniforms.uVelocity);
+    blit(velocity.write.fbo, velocity.w, velocity.h);
+    velocity.swap();
+
+    // 平流：速度带着自己走，染料被速度带着走
+    p = programs.advection;
+    useProgram(p, velocity.texelX, velocity.texelY);
+    bindTex(0, velocity.read.tex, p.uniforms.uVelocity);
+    bindTex(1, velocity.read.tex, p.uniforms.uSource);
+    gl.uniform1f(p.uniforms.uDt, dt);
+    gl.uniform1f(p.uniforms.uDecay, Math.exp(-VEL_DECAY * dt));
+    blit(velocity.write.fbo, velocity.w, velocity.h);
+    velocity.swap();
+
+    // 染料平流也用速度场的 texel，速度单位才是对的
+    useProgram(p, velocity.texelX, velocity.texelY);
+    bindTex(0, velocity.read.tex, p.uniforms.uVelocity);
+    bindTex(1, dye.read.tex, p.uniforms.uSource);
+    gl.uniform1f(p.uniforms.uDt, dt);
+    gl.uniform1f(p.uniforms.uDecay, Math.exp(-DYE_DECAY * dt));
+    blit(dye.write.fbo, dye.w, dye.h);
+    dye.swap();
+  }
+
+  function render() {
+    var p = programs.display;
+    useProgram(p, dye.texelX, dye.texelY);
+    bindTex(0, dye.read.tex, p.uniforms.uDye);
+    blit(null, 0, 0);
+  }
+
+  /* ---------- 尺寸 ---------- */
+  function resize() {
+    var rect = stage.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    var w = Math.max(2, Math.round(rect.width * dpr));
+    var h = Math.max(2, Math.round(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w; canvas.height = h;
+    }
+    aspectNow = Math.max(0.2, rect.width / Math.max(1, rect.height));
+  }
+
+  /* ---------- 指针（多点触摸） ---------- */
+  var pointers = new Map();
+  var hintHidden = false;
+  function toUv(e) {
+    var rect = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) / Math.max(1, rect.width),
+      y: 1 - (e.clientY - rect.top) / Math.max(1, rect.height),
+      rect: rect
+    };
+  }
+  canvas.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    var pos = toUv(e);
+    pointers.set(e.pointerId, { x: pos.x, y: pos.y });
+    // 按下去先来一小团，像吸管戳进奶茶
+    splat(pos.x, pos.y, (Math.random() - 0.5) * 160, (Math.random() - 0.5) * 160, flavor.splat);
+    if (!hintHidden) { hintHidden = true; hint.style.display = 'none'; }
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    var prev = pointers.get(e.pointerId);
+    if (!prev) return;
+    e.preventDefault();
+    var pos = toUv(e);
+    var dx = pos.x - prev.x, dy = pos.y - prev.y;
+    if (dx === 0 && dy === 0) return;
+    // 修正宽高比，让横竖划的手感一致
+    var fx = dx * SPLAT_FORCE * (aspectNow > 1 ? 1 : aspectNow);
+    var fy = dy * SPLAT_FORCE * (aspectNow > 1 ? 1 / aspectNow : 1);
+    splat(pos.x, pos.y, fx, fy, flavor.splat);
+    prev.x = pos.x; prev.y = pos.y;
+  });
+  function endPointer(e) { pointers.delete(e.pointerId); }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  /* ---------- 口味按钮 ---------- */
+  var buttons = document.querySelectorAll('.flavors button');
+  buttons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      flavor = FLAVORS[btn.getAttribute('data-flavor')] || FLAVORS.tea;
+      buttons.forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+      // 换口味时往杯里倒一团新的，马上看得见
+      splat(0.5, 0.55, (Math.random() - 0.5) * 300, 220, flavor.splat);
+      splat(0.35, 0.4, 200, -120, flavor.splat);
+      splat(0.65, 0.4, -200, -120, flavor.splat);
+    });
+  });
+
+  /* ---------- 主循环 ---------- */
+  var last = performance.now();
+  var running = true;
+  function frame(now) {
+    if (!running) return;
+    requestAnimationFrame(frame);
+    var dt = Math.min((now - last) / 1000, 1 / 30);
+    last = now;
+    if (dt <= 0) dt = 1 / 60;
+    step(dt);
+    render();
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { running = false; }
+    else if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
+  });
+
+  /* ---------- 启动与旋转/缩放 ---------- */
+  var resizeTimer = null;
+  var lastAspectBucket = 0;
+  function onResize() {
+    resize();
+    var bucket = Math.round(aspectNow * 4);
+    if (bucket === lastAspectBucket) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      lastAspectBucket = Math.round(aspectNow * 4);
+      initFields();
+      seed();
+    }, 180);
+  }
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', onResize);
+
+  try {
+    resize();
+    lastAspectBucket = Math.round(aspectNow * 4);
+    initFields();
+    seed();
+    overlay.hidden = true;
+    requestAnimationFrame(frame);
+  } catch (e) {
+    fail('奶茶没倒好（初始化出错），刷新一下页面再试试吧。');
+  }
+})();
+</script>
+</body>
+</html>
