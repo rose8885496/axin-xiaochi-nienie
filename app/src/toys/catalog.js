@@ -139,7 +139,7 @@ function makeSnackToy(name, kind, colours, background, juice, hardness) {
     })(),
     core,coreSheen:'#FFF0DF',chip:[accent,detail],crumb:[detail,base],
     juice:{word:'爆浆',color:accent,core:juice,size:[.016,.04],drip:[.22,.55]},
-    hardness,flex:kind==='chicken'?.085:hardness<.25?.065:hardness>.65?.105:.085,pressDepth:kind==='chicken'?.38:hardness>.65?.36:hardness<.25?.34:.32
+    hardness,flex:hardness<.25?.075:hardness>.65?.11:.09,pressDepth:hardness>.65?.39:hardness<.25?.34:.36,pressDuration:hardness>.7?3.1:hardness>.55?2.8:hardness<.25?2.25:2.55,pressResponse:hardness>.7?9.5:hardness>.55?10.5:hardness<.25?15:12,squeezeResponse:hardness<.25?3.8:hardness>.65?4.2:4.6
   };
 }
 
