@@ -100,6 +100,23 @@ function createToyFeedback(fingers, onMute) {
     tone(t+0.012,0.12,'sine',rand(190,250),rand(95,125),0.16*k,0.012);
     tone(t+0.07,0.08,'triangle',rand(420,520),rand(260,330),0.045*k,0.01);
   }
+  function sSnackSignature(k){
+    if(!okA())return;
+    const t=actx.currentTime+0.002,kind=toySound.kind;
+    const pitch=toySound.pitch||1;
+    const profiles={
+      dumpling:[1800,5200,.42,.34],pineapple:[2600,6400,.48,.28],yolk:[620,1500,.18,.40],
+      milk:[420,780,.08,.50],peach:[520,1150,.06,.48],croissant:[3400,7200,.58,.20],
+      burger:[1300,3100,.32,.34],donut:[2900,5800,.48,.25],mango:[460,980,.05,.44]
+    };
+    const p=profiles[kind]||[1800,4200,.25,.3];
+    noiseHit(t,0.018,'highpass',p[1]*pitch,0,.8,p[2]*k,0.0007);
+    noiseHit(t+0.004,0.075,'bandpass',p[0]*pitch,p[0]*.32,1.1,p[3]*k,0.004);
+    noiseHit(t+0.008,0.11,'lowpass',kind==='milk'||kind==='peach'||kind==='mango'?360:kind==='croissant'?620:470,120,.8,.16*k,.012);
+    for(let i=0;i<7;i++)noiseHit(t+0.012+i*.009,rand(.004,.012),'bandpass',rand(p[0],p[1])*pitch,0,.8,rand(.035,.09)*k,.001);
+    if(kind==='dumpling'||kind==='pineapple'||kind==='burger'||kind==='donut')sCrinkle(k*.35);
+    if(kind==='milk'||kind==='peach'||kind==='mango'||kind==='yolk')tone(t+.025,.10,'sine',rand(140,230),rand(75,120),.10*k,.008);
+  }
   function sJellyBoing(k){
     if(!okA())return;const t=actx.currentTime+0.002;
     tone(t,0.16,'sine',rand(210,260),rand(115,145),0.20*k,0.008);
@@ -134,7 +151,7 @@ function createToyFeedback(fingers, onMute) {
   function flushEvents(ev){
     const t=performance.now();
     crackAcc+=ev.cracks;crushAcc+=ev.crush;
-    if(crackAcc&&t-lastCr>55){const k=Math.min(1.4,0.55+crackAcc*0.22);if(toySound.kind==='chicken')sChickenCrunch(k);else if(toySound.kind==='mochi')sStickyMochi(k);else if(toySound.kind==='jelly')sJellyBoing(k);else sCrack(k);crackAcc=0;lastCr=t;}
+    if(crackAcc&&t-lastCr>55){const k=Math.min(1.4,0.55+crackAcc*0.22);if(toySound.kind==='chicken')sChickenCrunch(k);else if(toySound.kind==='mochi')sStickyMochi(k);else if(toySound.kind==='jelly')sJellyBoing(k);else if(toySound.kind!=='default')sSnackSignature(k);else sCrack(k);crackAcc=0;lastCr=t;}
     if(crushAcc&&t-lastCu>70){sCrush(Math.min(1.5,0.8+crushAcc*0.3));crushAcc=0;lastCu=t;}
     // 同一帧同时开裂和压碎时，优先用压碎的震动。
     if(ev.crush)haptic('crush');else if(ev.cracks)haptic('crack',(ev.cracks-1)/3);
