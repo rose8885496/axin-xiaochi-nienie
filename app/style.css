@@ -132,3 +132,40 @@ body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--f-body);overflow:
   .slice-counts span{min-width:52px;min-height:52px}
   .top{flex-wrap:wrap}
 }
+
+/* 摄像头手势优先版：开场教学、状态 HUD、iPad 横屏大画面 */
+.gesture-start{width:min(760px,calc(100% - 32px));padding:26px}
+.gesture-start .eyebrow{color:var(--accent);font-weight:700;letter-spacing:.08em;font-size:13px}
+.gesture-start h2{font-size:34px;line-height:1.15;margin:4px 0 8px}
+.gesture-start .lead{font-size:16px}
+.gesture-guide{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}
+.gesture-card{border:1px solid var(--line);background:#FFF8EC;border-radius:16px;padding:16px 12px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:5px}
+.gesture-card svg{width:64px;height:64px;fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.gesture-card strong{font-size:17px}.gesture-card span{color:var(--muted);font-size:14px;line-height:1.45}
+.gesture-start .acts{display:grid;grid-template-columns:1.5fr 1fr;gap:12px}
+.gesture-start .acts button{min-height:64px;font-size:18px;font-weight:700;border-radius:16px}
+.gesture-start button.secondary{font-size:15px;font-weight:500;color:var(--muted)}
+.gesture-start .fineprint{font-size:13px;margin-top:12px}
+.cam-fail{margin-top:14px;border:1px solid #E8B48C;background:#FFF3E2;border-radius:14px;padding:14px}
+.cam-fail p{color:var(--ink);margin:0 0 10px}
+.gesture-hud{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;width:min(560px,calc(100% - 32px));background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:16px;padding:12px 16px;text-align:center;pointer-events:none;box-shadow:0 10px 32px rgba(31,42,38,.14)}
+.gesture-hud strong{display:block;font-size:18px}.gesture-hud span{display:block;color:var(--muted);font-size:14px;margin-top:2px}
+.hud-meter{height:8px;background:#F0E2CC;border-radius:99px;overflow:hidden;margin-top:9px}
+.hud-meter i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .08s linear}
+.camera-on .preview{width:min(34vw,360px);border-width:2px;box-shadow:0 12px 36px rgba(0,0,0,.22)}
+@media (max-width:600px){
+  .gesture-start{padding:18px}.gesture-start h2{font-size:27px}
+  .gesture-guide{gap:8px}.gesture-card{padding:10px 6px}.gesture-card svg{width:44px;height:44px}
+  .gesture-card strong{font-size:14px}.gesture-card span{font-size:12px}
+  .gesture-start .acts{grid-template-columns:1fr}.gesture-start .acts button{min-height:60px}
+  .camera-on .preview{width:34vw}
+}
+@media (min-width:768px){
+  .btns :is(button,select){min-height:56px}
+  .gesture-start{width:min(860px,calc(100% - 64px))}
+}
+@media (min-width:768px) and (orientation:landscape){
+  .camera-on .preview{width:min(30vw,380px);right:max(24px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom))}
+  .gesture-hud{bottom:max(26px,env(safe-area-inset-bottom));width:min(640px,55vw)}
+  .brand h1{font-size:26px}
+}

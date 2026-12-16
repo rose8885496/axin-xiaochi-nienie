@@ -20,7 +20,7 @@
     </div>
     <div class="btns">
       <button id="recBtn" type="button" hidden>录一段</button>
-      <button id="camBtn" type="button">打开摄像头</button>
+      <button id="camBtn" type="button">打开摄像头，用手捏</button>
       <button id="skelBtn" type="button" aria-pressed="true">骨架 开</button>
       <button id="soundBtn" type="button" aria-pressed="true">声音 开</button>
       <button id="hapBtn" type="button" aria-pressed="true" hidden>震动 开</button>
@@ -42,13 +42,25 @@
     </div>
     <button class="roll" id="rollBtn" type="button" hidden>揉圆</button>
   </footer>
-  <section class="start" id="start" aria-labelledby="startTitle">
-    <h2 id="startTitle">阿信小吃摊开张啦</h2>
-    <p>六样街边小吃随便捏：小笼包、五花肉、藕片、茶叶蛋、奶糖、酒酿圆子，捏烂了换一份，又能重来。打开摄像头后，先握拳再张开（或者按空格键）拿起小吃，拇指移到想按的位置，慢慢握紧就能捏下去。</p>
-    <p id="startP2">先从爆浆小笼包开始：按住它，先整只压扁，再用力面皮就破、汤汁爆出来。摄像头画面只在你的浏览器里处理。</p>
-    <div class="acts"><button id="goBtn" class="primary" type="button">打开摄像头</button><button id="mouseBtn" type="button">先用鼠标试试</button></div>
+  <section class="start gesture-start" id="start" aria-labelledby="startTitle">
+    <p class="eyebrow">摄像头手势优先 · 不是点屏幕小游戏</p>
+    <h2 id="startTitle">伸出手，直接捏它</h2>
+    <p class="lead">把手机或 iPad 立起来，前置摄像头对着你。画面只在你的浏览器里识别，不上传。</p>
+    <div class="gesture-guide" aria-label="手势教学">
+      <div class="gesture-card"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 34V16a4 4 0 0 1 8 0V12a4 4 0 0 1 8 0v4V11a4 4 0 0 1 8 0v7V14a4 4 0 0 1 8 0v18c0 12-7 20-17 20S16 44 14 34l-2-9c-.6-3 3-5 5-2l1 2"/></svg><strong>1 张开手掌</strong><span>停半秒，拿起捏捏</span></div>
+      <div class="gesture-card"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M16 30v-8a5 5 0 0 1 10 0v-4a5 5 0 0 1 10 0v-3a5 5 0 0 1 10 0v15c0 12-7 20-17 20S14 42 14 32v-6a5 5 0 0 1 2-4"/><path d="M14 34h34M20 44c6 3 14 3 22-1"/></svg><strong>2 慢慢握拳</strong><span>拇指对准位置，握多紧压多深</span></div>
+      <div class="gesture-card"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M25 32H9m0 0 7-7M9 32l7 7M39 32h16m0 0-7-7m7 7-7 7"/><circle cx="32" cy="32" r="7"/></svg><strong>3 双手外拉</strong><span>两手握住往两边拉，拉伸包装袋</span></div>
+    </div>
+    <p id="startP2">松开手它就恢复；连续挤压，脆皮会裂、汁会爆出来。藕片还能选 1～5 片叠着捏。</p>
+    <div class="acts"><button id="goBtn" class="primary" type="button">打开摄像头，用手捏</button><button id="mouseBtn" class="secondary" type="button">没有摄像头，先用手指</button></div>
     <p class="msg" id="msg" role="status"></p>
+    <div class="cam-fail" id="camFail" hidden>
+      <p id="camFailText"></p>
+      <div class="acts"><button id="retryCamBtn" class="primary" type="button">再试一次打开摄像头</button><button id="fingerBtn" type="button">先用手指捏</button></div>
+    </div>
+    <p class="fineprint" id="vibrateNote"></p>
   </section>
+  <div class="gesture-hud" id="gestureHud" hidden role="status" aria-live="polite"><strong id="hudTitle">把手伸到摄像头前</strong><span id="hudText">张开手掌停半秒，拿起捏捏</span><div class="hud-meter"><i id="hudMeter"></i></div></div>
   <p class="fail" id="fail" hidden>3D 场景未能启动。请完整解压项目，用启动脚本打开，并确认浏览器已启用图形加速。</p>
 </div>
 <label id="hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
@@ -86,7 +98,7 @@ window.__bindTap=function(el,fn){
 };
 (function(){
   var mouse=document.getElementById('mouseBtn'),go=document.getElementById('goBtn'),msg=document.getElementById('msg');
-  if(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&mouse)mouse.textContent='先用手指试试';
+  if(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&mouse)mouse.textContent='没有摄像头，先用手指';
   window.__bindTap(mouse,function(){document.getElementById('start').hidden=true;window.__startChoice='finger';});
   window.__bindTap(go,function(){
     if(window.__camReady){return;} // 主模块已绑定正式处理，这里不重复
