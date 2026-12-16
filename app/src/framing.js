@@ -18,8 +18,8 @@ class ToyFrame {
   viewHeight(w, h) {
     const width = this.right - this.left, height = this.top - this.bottom;
     // Match bounding-box area across silhouettes. Keep room for the controls on short screens.
-    const side = Math.min(w, h) * (h <= 500 && w > h ? 0.52 : 0.64);
-    return Math.max(h * Math.sqrt(width * height) / side, width * h / (0.94 * w), height / 0.76);
+    const side = Math.min(w, h) * (h <= 500 && w > h ? 0.60 : 0.74); // 占屏 74% 紧特写（深扒参数）
+    return Math.max(h * Math.sqrt(width * height) / side, width * h / (0.94 * w), height / 0.84);
   }
 
   includeGeometry(camera, positions, worldMatrix) {
@@ -41,8 +41,7 @@ class ToyFrame {
   }
 
   fitCamera(camera, w, h, displayScale = 1) {
-    const mobilePortraitBoost = w <= 600 && h > w ? 1.08 : 1;
-    const height = this.viewHeight(w, h) / (displayScale * mobilePortraitBoost), pixels = h / height;
+    const height = this.viewHeight(w, h) / displayScale, pixels = h / height;
     camera.zoom = 2 * Math.tan(camera.fov * Math.PI / 360) / height;
     camera.setViewOffset(w, h, this.centerX * pixels, -this.centerY * pixels, w, h);
   }

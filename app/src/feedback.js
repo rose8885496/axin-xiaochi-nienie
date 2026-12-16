@@ -6,26 +6,60 @@ function createToyFeedback(fingers, onMute) {
   const clamp = (value,min,max) => Math.max(min,Math.min(max,value));
   const PITCH = 1.18;
   const isCoarse = matchMedia('(pointer: coarse)').matches;
-  let actx=null,master=null,noiseBuf=null,soundOn=true;
-  let toySound={kind:'default',crunch:1,squish:1,crinkle:1,pitch:1,impact:1};
+  let actx=null,master=null,noiseBuf=null,soundOn=true,verbSend=null,padGain=null,padFilter=null,panX=0;
   try{if(localStorage.getItem('cuipi-sound')==='off')soundOn=false;}catch(e){}
   function audio(){
     if(actx){if(actx.state!=='running'){try{actx.resume();}catch(e){}}return;}
     const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
     try{actx=new AC();}catch(e){actx=null;return;}
     actx.onstatechange=()=>renderSound();
+    // 压缩 -12dB/ratio3/attack8ms：保住咔嚓瞬态不糊，动态不压平（深扒参数）。
     const comp=actx.createDynamicsCompressor();
-    comp.threshold.value=-16;comp.ratio.value=4;comp.attack.value=0.002;comp.release.value=0.12;
-    master=actx.createGain();master.gain.value=soundOn?0.9:0;
+    comp.threshold.value=-12;comp.ratio.value=3;comp.attack.value=0.008;comp.release.value=0.12;
+    master=actx.createGain();master.gain.value=soundOn?0.85:0;
     master.connect(comp);comp.connect(actx.destination);
+    // 0.28s 短混响，湿声 -24dB，只送敲壳/咔嚓（近场桌面感）；沙沙/咕叽走干声。
+    try{
+      const verb=actx.createConvolver(),vlen=Math.floor(actx.sampleRate*0.28);
+      const ir=actx.createBuffer(2,vlen,actx.sampleRate);
+      for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);
+        for(let i=0;i<vlen;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/vlen,2.6);}
+      verb.buffer=ir;
+      const wet=actx.createGain();wet.gain.value=Math.pow(10,-24/20); // -24dB
+      verbSend=actx.createGain();verbSend.gain.value=1;
+      verbSend.connect(verb);verb.connect(wet);wet.connect(master);
+    }catch(e){verbSend=null;}
     const len=Math.floor(actx.sampleRate*2);noiseBuf=actx.createBuffer(1,len,actx.sampleRate);
     const d=noiseBuf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+    // -28dB 摩擦垫：常驻极轻噪声底，揉的时候抬起来，近场感靠它（闷底）。
+    try{
+      const padSrc=actx.createBufferSource();padSrc.buffer=noiseBuf;padSrc.loop=true;
+      padFilter=actx.createBiquadFilter();padFilter.type='bandpass';padFilter.frequency.value=2100;padFilter.Q.value=0.5;
+      padGain=actx.createGain();padGain.gain.value=0;
+      padSrc.connect(padFilter);padFilter.connect(padGain);padGain.connect(master);padSrc.start();
+    }catch(e){padGain=null;}
+  }
+  // 摩擦垫电平：k 0~1.4 揉强度，speed 手速（滤波中心随手速上移）。-28dB≈0.04。
+  function setRubPad(k,speed){
+    if(!actx||!padGain)return;
+    const target=soundOn?Math.pow(10,-28/20)*clamp(k||0,0,1.4):0;
+    try{padGain.gain.setTargetAtTime(target,actx.currentTime,0.05);
+      if(padFilter)padFilter.frequency.setTargetAtTime(1600+clamp(speed||0,0,2.5)*700,actx.currentTime,0.05);}catch(e){}
   }
   const okA=()=>actx&&soundOn&&actx.state==='running';
-  // 保底：一秒最多放大约 140 个小声音（一次最多攒 50 个），再多就跳过——手机的声音不会被堵死
-  let sndTok=50,sndT=0;
-  function sndBudget(){const t=actx.currentTime;sndTok=Math.min(50,sndTok+(t-sndT)*140);sndT=t;if(sndTok<1)return false;sndTok-=1;return true;}
-  function noiseHit(t,dur,type,f0,f1,q,gain,attack){
+  // 保底：一秒最多放大约 200 个小声音（一次最多攒 70 个），再多就跳过——手机的声音不会被堵死
+  let sndTok=70,sndT=0;
+  function sndBudget(){const t=actx.currentTime;sndTok=Math.min(70,sndTok+(t-sndT)*200);sndT=t;if(sndTok<1)return false;sndTok-=1;return true;}
+  // 颗粒工具：间隔指数分布、响度 pow(rand,2.2) 长尾、音高 0.85~1.22 乱跳——不均匀才真。
+  const expGap=mean=>-Math.log(1-Math.random())*mean;
+  const grainGain=()=>Math.pow(Math.random(),2.2);
+  const grainPitch=()=>rand(0.85,1.22);
+  function route(g,verb){
+    if(actx.createStereoPanner){const pn=actx.createStereoPanner();pn.pan.value=clamp(panX,-0.8,0.8);
+      g.connect(pn);pn.connect(master);if(verb&&verbSend)pn.connect(verbSend);}
+    else{g.connect(master);if(verb&&verbSend)g.connect(verbSend);}
+  }
+  function noiseHit(t,dur,type,f0,f1,q,gain,attack,verb){
     if(!sndBudget())return;
     const a=attack||0.0015;
     const src=actx.createBufferSource();src.buffer=noiseBuf;
@@ -35,98 +69,98 @@ function createToyFeedback(fingers, onMute) {
     const g=actx.createGain();g.gain.setValueAtTime(0.0001,t);
     g.gain.exponentialRampToValueAtTime(Math.max(0.0002,gain),t+a);
     g.gain.exponentialRampToValueAtTime(0.0001,t+a+dur);
-    src.connect(fl);fl.connect(g);g.connect(master);
+    src.connect(fl);fl.connect(g);route(g,verb);
     src.start(t,Math.random()*1.3,a+dur+0.05);
   }
-  function tone(t,dur,type,f0,f1,gain,attack){
+  function tone(t,dur,type,f0,f1,gain,attack,verb){
     if(!sndBudget())return;
     const a=attack||0.004;
     const o=actx.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);
     o.frequency.exponentialRampToValueAtTime(f1,t+a+dur);
     const g=actx.createGain();g.gain.setValueAtTime(0.0001,t);
     g.gain.exponentialRampToValueAtTime(gain,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+a+dur);
-    o.connect(g);g.connect(master);o.start(t);o.stop(t+a+dur+0.05);
+    o.connect(g);route(g,verb);o.start(t);o.stop(t+a+dur+0.05);
   }
-  function sTick(){if(!okA())return;noiseHit(actx.currentTime+0.001,rand(0.003,0.009),'bandpass',rand(3200,7800)*PITCH*toySound.pitch,0,1,rand(0.05,0.13));}
+  function sTick(){if(!okA())return;noiseHit(actx.currentTime+0.001,rand(0.003,0.009),'bandpass',rand(3200,7800)*PITCH,0,1,rand(0.05,0.13));}
+  // 四段之一·敲壳哒哒：轻触/初压先敲两下预告「脆」——指尖敲硬壳的哒哒 + 一点壳体共鸣。
+  // 音频还没被浏览器放行时先记下，flush 里等放行后补放（第一次轻触也听得见）。
+  let pendingKnock=0;
+  function sKnock(k){
+    k=clamp(k||0.7,0.15,1.2);
+    if(!okA()){if(soundOn)pendingKnock=Math.max(pendingKnock,k);return;}
+    const t=actx.currentTime+0.002;
+    for(let i=0;i<2;i++){
+      const t0=t+i*rand(0.055,0.09), g=k*(i?0.55:1);
+      // 三层：瞬态高频边 + 主体敲壳 + 闷底共鸣；送短混响
+      noiseHit(t0,rand(0.008,0.016),'bandpass',rand(2100,3400)*PITCH*grainPitch(),0,5.5,0.20*g,0,1);
+      noiseHit(t0,0.006,'highpass',5200*PITCH,0,0.7,0.10*g,0,1);
+      tone(t0,0.045,'sine',rand(340,520),rand(220,300),0.10*g,0.002,1);
+      noiseHit(t0,0.05,'lowpass',420,200,0.8,0.08*g,0.003); // 闷底
+    }
+  }
+  // 四段之三·沙沙踩雪：碎壳与软芯混着揉的颗粒声。揉得越快/按得越深，颗粒越密、底噪越大。
+  function sRub(k,speed){
+    if(!okA())return;k=clamp(k,0.08,1.4);const t=actx.currentTime+0.002;
+    const sp=clamp(speed||0,0,2.5);                          // 沙沙随手速调制：揉越快颗粒越密越亮
+    const grains=Math.round(6+k*8+sp*4);let tt=t;
+    for(let i=0;i<grains;i++){
+      noiseHit(tt,rand(0.004,0.012),'bandpass',rand(2400,6400)*PITCH*grainPitch()*(1+sp*0.08),0,rand(0.9,1.6),(0.03+0.17*grainGain())*k);
+      if(i%3===0)noiseHit(tt,rand(0.008,0.02),'bandpass',rand(700,1400)*PITCH,0,1.2,(0.02+0.10*grainGain())*k);
+      if(i%4===1)noiseHit(tt,rand(0.01,0.025),'highpass',rand(6000,9000),0,0.7,0.03*k*(0.5+sp*0.4)); // 指甲摩擦细嘶
+      tt+=expGap(0.011)/(0.5+k+sp*0.35);                     // 指数分布间隔，不均匀
+    }
+    noiseHit(t,rand(0.14,0.22),'bandpass',rand(1900,3200)*PITCH,rand(1200,1800)*PITCH,0.55,0.10*k,0.02); // 沙沙底噪
+    noiseHit(t,0.10,'lowpass',520,240,0.8,0.10*k,0.015);    // 软芯被揉的闷底
+  }
   function sCrack(k){
-    if(!okA())return;k*=toySound.crunch;const t=actx.currentTime+0.002;
+    if(!okA())return;const t=actx.currentTime+0.002;
     const n=2+Math.round(k*3+Math.random()*2);let tt=t;
-    for(let i=0;i<n;i++){noiseHit(tt,rand(0.006,0.02),'bandpass',rand(2600,5600)*PITCH,0,rand(0.8,1.8),rand(0.25,0.55)*k);tt+=rand(0.003,0.014);}
-    noiseHit(t,0.03,'bandpass',1100*PITCH,0,1.4,0.25*k);
+    for(let i=0;i<n;i++){noiseHit(tt,rand(0.006,0.02),'bandpass',rand(2600,5600)*PITCH*grainPitch(),0,rand(0.8,1.8),(0.10+0.50*grainGain())*k,0,1);tt+=expGap(0.008);}
+    // 次级裂簇：主裂后 30~90ms 跟一小串细裂，壳是分片崩的不是一下碎完
+    let t2=t+rand(0.03,0.09);const m=2+(Math.random()*3|0);
+    for(let i=0;i<m;i++){noiseHit(t2,rand(0.004,0.012),'bandpass',rand(3000,6800)*PITCH*grainPitch(),0,1.2,(0.05+0.22*grainGain())*k,0,1);t2+=expGap(0.007);}
+    noiseHit(t,0.03,'bandpass',1100*PITCH,0,1.4,0.25*k,0,1);
+    noiseHit(t,0.012,'highpass',5600*PITCH,0,0.7,0.22*k,0,1);  // 瞬态层：壳面脆响高频边
+    tone(t,0.07,'sine',rand(150,190),72,0.16*k,0.003,1);       // 闷底层：裂开低频闷响
+    noiseHit(t,0.08,'lowpass',360,170,0.8,0.12*k,0.004);
   }
   function sSnap(count){
     if(!okA())return;const t=actx.currentTime+0.002;
     for(let c=0;c<count;c++){
       const t0=t+c*rand(0.012,0.03);
-      noiseHit(t0,0.045,'bandpass',rand(1300,2000)*PITCH,0,2.2,0.6);
+      noiseHit(t0,0.045,'bandpass',rand(1300,2000)*PITCH,0,2.2,0.6,0,1);
       noiseHit(t0,0.01,'highpass',5000*PITCH,0,0.7,0.45);
       let tt=t0+0.004;const m=4+(Math.random()*3|0);
-      for(let i=0;i<m;i++){noiseHit(tt,rand(0.005,0.015),'bandpass',rand(3000,7000)*PITCH,0,1.2,rand(0.15,0.35));tt+=rand(0.004,0.012);}
+      for(let i=0;i<m;i++){noiseHit(tt,rand(0.005,0.015),'bandpass',rand(3000,7000)*PITCH*grainPitch(),0,1.2,0.06+0.34*grainGain(),0,1);tt+=expGap(0.008);}
       noiseHit(t0,0.07,'lowpass',420,0,0.7,0.22);
+      tone(t0,0.09,'sine',165,68,0.20,0.003);
     }
   }
   function sCrush(k){
-    if(!okA())return;k*=toySound.impact;const t=actx.currentTime+0.002;
-    noiseHit(t,0.06,'bandpass',1500*PITCH,0,1.6,0.55*k);noiseHit(t,0.02,'highpass',4200*PITCH,0,0.7,0.4*k);
+    if(!okA())return;const t=actx.currentTime+0.002;
+    noiseHit(t,0.06,'bandpass',1500*PITCH,0,1.6,0.55*k,0,1);noiseHit(t,0.02,'highpass',4200*PITCH,0,0.7,0.4*k,0,1);
     let tt=t+0.006;
-    for(let i=0;i<9;i++){noiseHit(tt,rand(0.004,0.014),'bandpass',rand(2400,7200)*PITCH,0,1.1,rand(0.12,0.32)*k);tt+=rand(0.005,0.018);}
+    for(let i=0;i<11;i++){noiseHit(tt,rand(0.004,0.014),'bandpass',rand(2400,7200)*PITCH*grainPitch(),0,1.1,(0.05+0.32*grainGain())*k,0,1);tt+=expGap(0.010);}
     noiseHit(t,0.09,'lowpass',380,180,0.8,0.25*k,0.004);
+    tone(t,0.10,'sine',140,64,0.18*k,0.004);
   }
   function sLand(k){if(!okA())return;const t=actx.currentTime+0.002;
     noiseHit(t,0.012,'bandpass',rand(2600,4200)*PITCH,0,1.3,0.22*k);noiseHit(t,0.03,'lowpass',900,0,0.8,0.12*k);}
-  function sSquish(k){if(!okA())return;k*=toySound.squish;const t=actx.currentTime+0.002; // 黏土被压的闷声
+  function sSquish(k){if(!okA())return;const t=actx.currentTime+0.002; // 黏土被压的闷声
     noiseHit(t,rand(0.1,0.16),'lowpass',rand(450,620),190,0.8,0.32*k,0.008);tone(t,0.09,'sine',rand(120,145),75,0.12*k,0.006);}
-  function sCrinkle(k){if(!okA())return;k*=toySound.crinkle;const t=actx.currentTime+0.002;   // 塑料袋沙沙：一串很细的咔哒 + 一点嘶嘶
+  function sCrinkle(k){if(!okA())return;const t=actx.currentTime+0.002;   // 塑料袋沙沙：一串很细的咔哒 + 一点嘶嘶
     const n=4+(Math.random()*6|0);let tt=t;
     for(let i=0;i<n;i++){noiseHit(tt,rand(0.002,0.007),'highpass',rand(2500,6500),0,0.7,rand(0.025,0.07)*k);tt+=rand(0.004,0.025);}
     noiseHit(t,rand(0.05,0.09),'bandpass',rand(2800,4200),0,0.6,0.035*k,0.01);}
-  // Per-snack signature sounds: each profile has a different transient envelope and frequency character.
-  function sChickenCrunch(k){
-    if(!okA())return;k=clamp(k,0.18,1.5)*toySound.crunch;const t=actx.currentTime+0.001;
-    // 脆皮：先有清晰断裂，再是连续细碎的酥壳声，最后落下一层低频干脆闷响。
-    noiseHit(t,0.014,'highpass',6800*toySound.pitch,0,0.8,0.62*k,0.0006);
-    noiseHit(t+0.002,0.052,'bandpass',2450*toySound.pitch,760,1.25,0.48*k,0.001);
-    noiseHit(t+0.004,0.085,'lowpass',430,105,0.75,0.34*k,0.003);
-    for(let i=0;i<18;i++){
-      const at=t+0.005+i*rand(0.003,0.008);
-      noiseHit(at,rand(0.004,0.014),'highpass',rand(3200,8200)*toySound.pitch,0,0.8,rand(0.10,0.24)*k,0.0005);
-    }
-    // 轻微油润的内芯挤压声，避免只有尖锐的“咔嚓”。
-    noiseHit(t+0.012,0.095,'lowpass',rand(300,430),120,0.8,0.10*k,0.012);
-  }
-  function sStickyMochi(k){
-    if(!okA())return;const t=actx.currentTime+0.002;
-    noiseHit(t,0.13,'lowpass',rand(360,520),130,0.9,0.34*k,0.012);
-    tone(t+0.012,0.12,'sine',rand(190,250),rand(95,125),0.16*k,0.012);
-    tone(t+0.07,0.08,'triangle',rand(420,520),rand(260,330),0.045*k,0.01);
-  }
-  function sSnackSignature(k){
-    if(!okA())return;
-    const t=actx.currentTime+0.002,kind=toySound.kind;
-    const pitch=toySound.pitch||1;
-    const profiles={
-      dumpling:[1800,5200,.42,.34],pineapple:[2600,6400,.48,.28],yolk:[620,1500,.18,.40],
-      milk:[420,780,.08,.50],peach:[520,1150,.06,.48],croissant:[3400,7200,.58,.20],
-      burger:[1300,3100,.32,.34],donut:[2900,5800,.48,.25],mango:[460,980,.05,.44]
-    };
-    const p=profiles[kind]||[1800,4200,.25,.3];
-    noiseHit(t,0.018,'highpass',p[1]*pitch,0,.8,p[2]*k,0.0007);
-    noiseHit(t+0.004,0.075,'bandpass',p[0]*pitch,p[0]*.32,1.1,p[3]*k,0.004);
-    noiseHit(t+0.008,0.11,'lowpass',kind==='milk'||kind==='peach'||kind==='mango'?360:kind==='croissant'?620:470,120,.8,.16*k,.012);
-    for(let i=0;i<7;i++)noiseHit(t+0.012+i*.009,rand(.004,.012),'bandpass',rand(p[0],p[1])*pitch,0,.8,rand(.035,.09)*k,.001);
-    if(kind==='dumpling'||kind==='pineapple'||kind==='burger'||kind==='donut')sCrinkle(k*.35);
-    if(kind==='milk'||kind==='peach'||kind==='mango'||kind==='yolk')tone(t+.025,.10,'sine',rand(140,230),rand(75,120),.10*k,.008);
-  }
-  function sJellyBoing(k){
-    if(!okA())return;const t=actx.currentTime+0.002;
-    tone(t,0.16,'sine',rand(210,260),rand(115,145),0.20*k,0.008);
-    tone(t+0.018,0.12,'sine',rand(620,760),rand(360,440),0.055*k,0.006);
-    for(let i=0;i<3;i++)tone(t+0.035+i*0.045,0.035,'sine',rand(780,1100),rand(420,620),0.035*k,0.003);
-  }
-  function sSplash(k){if(!okA())return;const t=actx.currentTime+0.002;   // 爆汁：湿乎乎的“噗滋”+ 几个小气泡
-    noiseHit(t,0.11,'lowpass',1600,260,1.1,0.42*k,0.003);
-    noiseHit(t+0.005,0.05,'bandpass',rand(600,900),0,2.2,0.25*k);
-    const n=2+(Math.random()*4|0);for(let i=0;i<n;i++)tone(t+rand(0.01,0.12),rand(0.02,0.045),'sine',rand(260,480),rand(700,1400),0.05*k,0.003);}
+  function sSplash(k){if(!okA())return;const t=actx.currentTime+0.002;   // 四段之四·爆浆咕叽：噗滋 + 咕嘟气泡 + 第二下湿挤
+    noiseHit(t,0.13,'lowpass',1700,240,1.1,0.38*k,0.003); // 咕叽 gain 0.38 让位咔嚓
+    noiseHit(t+0.005,0.06,'bandpass',rand(550,900),rand(300,450),2.2,0.27*k);
+    tone(t,0.11,'sine',rand(190,240),82,0.20*k,0.004);                     // 浆涌出来的低频咕
+    const n=3+(Math.random()*4|0);for(let i=0;i<n;i++)tone(t+rand(0.015,0.16),rand(0.025,0.05),'sine',rand(240,460),rand(750,1500),0.055*k,0.003); // 气泡上窜
+    noiseHit(t+rand(0.07,0.11),0.08,'lowpass',900,220,1.0,0.24*k,0.006);    // 第二下咕叽
+    tone(t+rand(0.08,0.12),0.07,'sine',rand(150,200),76,0.12*k,0.005);
+    noiseHit(t+rand(0.16,0.24),0.09,'lowpass',700,180,1.0,0.17*k,0.008);    // 第三股连淌，流心淌满
+    tone(t+rand(0.17,0.25),0.06,'sine',rand(130,170),70,0.09*k,0.006);}
 
   const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const canVibrate=typeof navigator.vibrate==='function'; // iPhone/iPad Safari 没有网页震动 API，不假装能震
@@ -147,18 +181,23 @@ function createToyFeedback(fingers, onMute) {
     }
   }
 
-  let crackAcc=0,crushAcc=0,lastCr=0,lastCu=0,lastTk=0,lastSq=0;
+  let crackAcc=0,crushAcc=0,lastCr=0,lastCu=0,lastTk=0,lastSq=0,lastRub=-1e9,lastKnock=-1e9;
+  let stageDamage=0,stageWrecked=false; // 破坏进度（主程序同步）：决定手势声走咔嚓还是沙沙
   function flushEvents(ev){
     const t=performance.now();
     crackAcc+=ev.cracks;crushAcc+=ev.crush;
-    if(crackAcc&&t-lastCr>48){const k=Math.min(1.5,0.48+crackAcc*0.24);if(toySound.kind==='chicken'){sChickenCrunch(k);sCrinkle(k*0.62);if(k>0.82)sSquish(Math.min(1,k*0.48));}else if(toySound.kind==='mochi')sStickyMochi(k);else if(toySound.kind==='jelly')sJellyBoing(k);else if(toySound.kind!=='default')sSnackSignature(k);else sCrack(k);crackAcc=0;lastCr=t;}
-    if(crushAcc&&t-lastCu>62){const k=Math.min(1.6,0.72+crushAcc*0.32);sCrush(k);if(toySound.kind==='chicken'){sChickenCrunch(k*0.82);sCrinkle(k*0.72);}crushAcc=0;lastCu=t;}
+    if(crackAcc&&t-lastCr>55){sCrack(Math.min(1.4,0.55+crackAcc*0.22));crackAcc=0;lastCr=t;}
+    if(crushAcc&&t-lastCu>70){sCrush(Math.min(1.5,0.8+crushAcc*0.3));crushAcc=0;lastCu=t;}
     // 同一帧同时开裂和压碎时，优先用压碎的震动。
     if(ev.crush)haptic('crush');else if(ev.cracks)haptic('crack',(ev.cracks-1)/3);
     if(ev.land>0.05)sLand(ev.land);
     if(ev.ticks&&t-lastTk>30){sTick();lastTk=t;}
     if(ev.squish>0&&t-lastSq>110){sSquish(Math.min(1,ev.squish));lastSq=t;}
-    ev.cracks=ev.crush=ev.land=ev.ticks=ev.squish=0;
+    if(ev.knock&&t-lastKnock>280){sKnock(ev.knock);lastKnock=t;}                 // 敲壳哒哒（轻触/初压）
+    if(pendingKnock&&okA()&&t-lastKnock>120){const pk=pendingKnock;pendingKnock=0;sKnock(pk);lastKnock=t;}
+    if(ev.rub>0&&t-lastRub>100){sRub(ev.rub,ev.rubSpeed||0);lastRub=t;} setRubPad(ev.rub||0,ev.rubSpeed||0);                          // 沙沙踩雪（揉碎壳）
+    if(ev.juice>0){sSplash(Math.min(1.35,0.85+0.25*ev.juice));haptic('juice');}  // 爆浆咕叽
+    ev.cracks=ev.crush=ev.land=ev.ticks=ev.squish=ev.knock=ev.rub=ev.juice=0;ev.rubSpeed=0;
   }
 
   let gestureSndT=0,gestureAcc=0;
@@ -171,11 +210,9 @@ function createToyFeedback(fingers, onMute) {
     const t=performance.now();
     if(gestureAcc>0.16&&t-gestureSndT>70){
       const k=clamp(0.25+d*0.75+v*0.25,0.2,1.4);
-      if(toySound.kind==='chicken')sChickenCrunch(k);
-      else if(toySound.kind==='mochi')sStickyMochi(k);
-      else if(toySound.kind==='jelly')sJellyBoing(k);
-      else if(toySound.kind!=='default'){sSnackSignature(k);if(d>0.42)sSquish(Math.min(1,k*toySound.squish));if(d<0.72)sCrinkle(k*toySound.crinkle*0.45);}
-      else {if(d>0.45)sCrack(k);else sCrinkle(k);if(d>0.65)sSquish(Math.min(1,k));}
+      if(stageWrecked||stageDamage>0.18){ if(d>0.55)sSquish(Math.min(1,k)); } // 碎壳沙沙由主程序按揉速触发，这里只垫软芯闷声
+      else if(d>0.45)sCrack(k);else sCrinkle(k*0.8);
+      if(d>0.65&&stageDamage<=0.18)sSquish(Math.min(1,k));
       gestureAcc=0;gestureSndT=t;
     }
     if(d>0.55&&vel>0.7)haptic('crack',d);
@@ -208,7 +245,7 @@ function createToyFeedback(fingers, onMute) {
     soundOn=!soundOn;try{localStorage.setItem('cuipi-sound',soundOn?'on':'off');}catch(e){}
     if(soundOn)unlockAudio();
     else onMute();
-    if(master)master.gain.value=soundOn?0.9:0;renderSound();
+    if(master)master.gain.value=soundOn?0.85:0;renderSound();
   });
   renderSound();
   const vibNote=$('#vibrateNote');
@@ -224,8 +261,8 @@ function createToyFeedback(fingers, onMute) {
   });
 
   return {
-    setProfile(profile) { toySound={crunch:1,squish:1,crinkle:1,pitch:1,impact:1,kind:'default',...(profile||{})}; },
     unlock: audio, pick: sPick, gesturePress, canVibrate, isIOS, snap: sSnap, crush: sCrush, splash: sSplash, squish: sSquish, crinkle: sCrinkle,
+    knock: sKnock, rub: sRub, setPan(x){panX=clamp(x||0,-1,1);}, setRubPad, setStage(d,w){stageDamage=d||0;stageWrecked=!!w;},
     vibrate: haptic, flush: flushEvents,
     touchEnded() { lastTouch = performance.now(); },
     output() { return okA() ? {context: actx, output: master} : null; }
