@@ -151,8 +151,8 @@ function createToyFeedback(fingers, onMute) {
   function flushEvents(ev){
     const t=performance.now();
     crackAcc+=ev.cracks;crushAcc+=ev.crush;
-    if(crackAcc&&t-lastCr>55){const k=Math.min(1.4,0.55+crackAcc*0.22);if(toySound.kind==='chicken')sChickenCrunch(k);else if(toySound.kind==='mochi')sStickyMochi(k);else if(toySound.kind==='jelly')sJellyBoing(k);else if(toySound.kind!=='default')sSnackSignature(k);else sCrack(k);crackAcc=0;lastCr=t;}
-    if(crushAcc&&t-lastCu>70){sCrush(Math.min(1.5,0.8+crushAcc*0.3));crushAcc=0;lastCu=t;}
+    if(crackAcc&&t-lastCr>48){const k=Math.min(1.5,0.48+crackAcc*0.24);if(toySound.kind==='chicken'){sChickenCrunch(k);sCrinkle(k*0.62);if(k>0.82)sSquish(Math.min(1,k*0.48));}else if(toySound.kind==='mochi')sStickyMochi(k);else if(toySound.kind==='jelly')sJellyBoing(k);else if(toySound.kind!=='default')sSnackSignature(k);else sCrack(k);crackAcc=0;lastCr=t;}
+    if(crushAcc&&t-lastCu>62){const k=Math.min(1.6,0.72+crushAcc*0.32);sCrush(k);if(toySound.kind==='chicken'){sChickenCrunch(k*0.82);sCrinkle(k*0.72);}crushAcc=0;lastCu=t;}
     // 同一帧同时开裂和压碎时，优先用压碎的震动。
     if(ev.crush)haptic('crush');else if(ev.cracks)haptic('crack',(ev.cracks-1)/3);
     if(ev.land>0.05)sLand(ev.land);
