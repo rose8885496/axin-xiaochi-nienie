@@ -150,7 +150,10 @@ mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor*=1.0-0.7*clamp(vJuice,0.0,1.0);');
   };
 
-  const bagU={uBagSize:{value:new THREE.Vector2(2.4,1.9)}};
+  const bagU={uBagSize:{value:new THREE.Vector2(2.4,1.9)},
+    uPress:{value:[new THREE.Vector4(0.5,0.5,0,0.22),new THREE.Vector4(0.5,0.5,0,0.22),
+                    new THREE.Vector4(0.5,0.5,0,0.22),new THREE.Vector4(0.5,0.5,0,0.22)]},
+    uTension:{value:0},uRipple:{value:new THREE.Vector4(0.5,0.5,9,0)},uBoost:{value:0}};
   // 塑料膜：食品袋那种有点厚度的膜——整体透明但带一点点雾白，弯得陡的地方（番茄边上、袋子折边）明显发白；
   // 硬一点，褶子少而宽、比较圆滑（不是一堆细碎的小褶）；高光是一片一片宽一点的反光，不是针尖一样细的亮线
   const FILM_GLSL=`
@@ -166,7 +169,7 @@ float wrinkle(vec2 q){
       Object.assign(sh.uniforms,bagU);
       sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float lift;\nvarying float vLift;')
         .replace('#include <begin_vertex>','#include <begin_vertex>\nvLift=lift;');
-      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec2 uBagSize;\nvarying float vLift;\n'+NOISE+FILM_GLSL)
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec2 uBagSize;\nuniform vec4 uPress[4];\nuniform float uTension;\nuniform vec4 uRipple;\nuniform float uBoost;\nvarying float vLift;\n'+NOISE+FILM_GLSL)
         // 汁和标签用它自己的颜色（薄薄一层汁也是红的，不会被膜冲淡成粉白），透明度决定盖住多少
         .replace('#include <map_fragment>','vec4 tx=texture2D(map,vMapUv);diffuseColor.rgb=mix(vec3(1.0),tx.rgb,smoothstep(0.0,0.04,tx.a));float texA=tx.a;')
         .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -178,13 +181,36 @@ float wrinkle(vec2 q){
         normal=normalize(normal+vec3(vnoise(vec3(wq*0.8,1.0))-0.5,vnoise(vec3(wq*0.8,5.0))-0.5,0.0)*mix(0.06,0.22,flat0));
         float crease=clamp(w0,0.0,1.0);
         // 袋子四边是折过来/封起来的：一圈发白的边
-        vec2 bd=min(vMapUv,1.0-vMapUv);float edge=1.0-smoothstep(0.0,0.03,min(bd.x,bd.y));`)
+        vec2 bd=min(vMapUv,1.0-vMapUv);float edge=1.0-smoothstep(0.0,0.03,min(bd.x,bd.y));
+        float asp=uBagSize.x/max(uBagSize.y,0.001);
+        // 按压点放射褶皱 + 贴合环（捏压处袋面贴合凹陷，褶子从指尖放射出去）
+        float radial=0.0,pring=0.0;
+        for(int i=0;i<4;i++){vec4 pr=uPress[i];if(pr.z<=0.001)continue;
+          vec2 d=(vMapUv-pr.xy)*vec2(asp,1.0);float dist=length(d);float ang=atan(d.y,d.x);
+          radial+=pr.z*pow(abs(sin(ang*13.0+dist*9.0+float(i)*1.7)),3.0)*exp(-dist*4.2)*smoothstep(0.02,0.10,dist);
+          pring+=pr.z*exp(-pow((dist-pr.w)/0.045,2.0));}
+        // 空气鼓包高光：膜与本体有间隙，几团圆润反光；绷紧时变淡
+        float bubble=(exp(-pow(length((vMapUv-vec2(0.30,0.68))*vec2(asp,1.0))/0.30,2.0))
+          +0.8*exp(-pow(length((vMapUv-vec2(0.72,0.36))*vec2(asp,1.0))/0.26,2.0)))
+          *(0.35+0.65*flat0)*(1.0-0.55*uTension);
+        // 热封边四边压纹 + 袋角三角折线
+        float sealBand=1.0-smoothstep(0.030,0.052,min(bd.x*asp,bd.y));
+        float hatch=0.5+0.5*sin((vMapUv.x*asp+vMapUv.y)*320.0);
+        vec2 c1=vec2(bd.x*asp,bd.y);
+        float corner=exp(-pow((c1.x+c1.y-0.16)/0.012,2.0))*step(c1.x,0.17)*step(c1.y,0.17);
+        // 松开波纹 + 双手外拉绷紧横纹
+        float ripple=0.0;
+        if(uRipple.w>0.001&&uRipple.z<1.2){float dist=length((vMapUv-uRipple.xy)*vec2(asp,1.0));
+          ripple=uRipple.w*exp(-dist*2.6)*exp(-uRipple.z*3.2)*(0.5+0.5*sin(dist*46.0-uRipple.z*26.0));}
+        float streak=uTension*(0.5+0.5*sin(vMapUv.y*260.0));`)
         .replace('#include <opaque_fragment>',`float fr=pow(1.0-clamp(abs(dot(normal,normalize(vViewPosition))),0.0,1.0),2.2);
         // 只有真的反光（高光）才让膜“亮起来”；漫反射的白不算（不然整张膜都是白蒙蒙的）——但膜有厚度，本身带一点雾白
         vec3 sp=totalSpecular+(clearcoatSpecularDirect+clearcoatSpecularIndirect)*material.clearcoat;
         float spk=clamp(dot(sp,vec3(0.3,0.59,0.11))*1.0-0.08,0.0,0.75);
         outgoingLight=mix(outgoingLight,vec3(1.0),max(spk,mix(0.1,0.35,flat0)*(1.0-texA)));   // 贴着番茄的地方几乎不雾；印字和汁的地方不加雾白
-        diffuseColor.a=clamp(mix(0.03,0.12,flat0)+fr*mix(0.12,0.28,flat0)+crease*0.08*flat0+edge*0.35+spk+texA*0.92,0.0,0.97);
+        diffuseColor.a=clamp(mix(0.03,0.12,flat0)+fr*mix(0.12,0.28,flat0)+crease*0.08*flat0+edge*0.35+spk
+          +radial*0.34+pring*0.20+bubble*0.10+sealBand*(0.30+0.18*hatch)+corner*0.36+ripple*0.30+streak*0.10
+          +uBoost*0.10+texA*0.92,0.0,0.97);
         #include <opaque_fragment>`);
     };
     return m;
@@ -219,5 +245,7 @@ float wrinkle(vec2 q){
     coreU.uPistachio.value = toy.pistachio ? 1 : 0;
     if (toy.juice) coreU.uJuiceCol.value.set(toy.juice.core);
   }
-  return { shellMat, coreMat, makeFilmMat, drizzleColor: shellU.uDrizzleColor.value, bagSize: bagU.uBagSize.value, noiseGLSL: NOISE, configure };
+  return { shellMat, coreMat, makeFilmMat, drizzleColor: shellU.uDrizzleColor.value, bagSize: bagU.uBagSize.value,
+    bagPress: bagU.uPress.value, bagTension: bagU.uTension, bagRipple: bagU.uRipple.value, bagBoost: bagU.uBoost,
+    noiseGLSL: NOISE, configure };
 }

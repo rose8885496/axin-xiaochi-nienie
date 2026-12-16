@@ -161,27 +161,6 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
   function calibrate(){
     for(const j of joints){qconjMul(pieces[j.a].q,pieces[j.b].q,j.qr);j.sep0=jointSep(j);}
   }
-  // 在手指按压点局部逐步破开糖衣/脆壳。此函数必须存在于 candySkin 路径，
-  // 否则触发局部表皮破裂时会抛出 ReferenceError，导致整帧 3D 更新中断。
-  function breakCrustAt(x,y,soft=true){
-    const radius=soft?0.34:0.27;
-    const radius2=radius*radius;
-    let cracked=0;
-    for(const j of joints){
-      if(j.cracked)continue;
-      const i=3*j.anchor;
-      const dx=points[i]-x,dy=points[i+1]-y;
-      const d2=dx*dx+dy*dy;
-      if(d2>radius2)continue;
-      // 每次只裂开受压点附近的一小部分连接，避免一按整片碎掉。
-      const chance=(1-d2/radius2);
-      if(chance>0.28&&cracked<7){
-        crackJoint(j);
-        cracked++;
-      }
-    }
-    return cracked;
-  }
   function crackJoint(j){
     j.cracked=true;
     const A=pieces[j.a],B=pieces[j.b];
@@ -329,6 +308,10 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
           SHP[o]-=excess*n[k];SHP[o+1]-=excess*n[k+1];SHP[o+2]-=excess*n[k+2];
           candyPocket.contain(SHP,o,0.015);
           SHP[o+2]=clamp(SHP[o+2],tableZ+0.002,Math.max(tableZ+0.002,candyFilmHeight(SHP[o],SHP[o+1])-0.002));
+        }else if(toy.bag){
+          // 碎片不出袋：四边热封以内、袋面以下
+          SHP[o]=clamp(SHP[o],-BX+0.01,BX-0.01);SHP[o+1]=clamp(SHP[o+1],BY0+0.01,BY1-0.01);
+          SHP[o+2]=clamp(SHP[o+2],tableZ+0.002,Math.max(tableZ+0.002,bagH(bagF,SHP[o],SHP[o+1])-0.002));
         }
       }
       top=Math.max(top,s.off+s.nv);
@@ -583,8 +566,29 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
   const sealTex=new THREE.CanvasTexture(sealCv);sealTex.wrapS=THREE.RepeatWrapping;
   const sealMat=new THREE.MeshPhysicalMaterial({color:'#ffffff',map:sealTex,transparent:true,depthWrite:false,roughness:0.35,clearcoat:0.6,side:THREE.DoubleSide,opacity:0.8});
   const sealTop=new THREE.Mesh(new THREE.PlaneGeometry(1,1),sealMat),sealBot=new THREE.Mesh(new THREE.PlaneGeometry(1,1),sealMat);
-  sealTop.renderOrder=sealBot.renderOrder=4;
-  const bagGroup=new THREE.Group();bagGroup.add(bagFront,sealTop,sealBot);scene.add(bagGroup,tableMesh);
+  const sealLeft=new THREE.Mesh(new THREE.PlaneGeometry(1,1),sealMat),sealRight=new THREE.Mesh(new THREE.PlaneGeometry(1,1),sealMat);
+  sealTop.renderOrder=sealBot.renderOrder=sealLeft.renderOrder=sealRight.renderOrder=4;
+  // 袋角三角折：四角小三角，折线朝内（几何在 setupTable 按袋尺寸摆）
+  const cornerMeshes=[];
+  for(let i=0;i<4;i++){
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(9),3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,0,1],2));
+    const m=new THREE.Mesh(g,sealMat);m.renderOrder=4;m.frustumCulled=false;
+    cornerMeshes.push(m);
+  }
+  // 自封条：上封口内侧两道蓝线
+  const zipCv=document.createElement('canvas');zipCv.width=256;zipCv.height=32;
+  {const g=zipCv.getContext('2d');g.fillStyle='rgba(255,255,255,0.35)';g.fillRect(0,0,256,32);
+   g.fillStyle='rgba(46,109,180,0.85)';g.fillRect(0,9,256,4);g.fillRect(0,19,256,4);}
+  const zipTex=new THREE.CanvasTexture(zipCv);zipTex.wrapS=THREE.RepeatWrapping;zipTex.repeat.set(3,1);
+  const zipStrip=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
+    new THREE.MeshPhysicalMaterial({map:zipTex,transparent:true,depthWrite:false,roughness:0.3,clearcoat:0.7,side:THREE.DoubleSide,opacity:0.9}));
+  zipStrip.renderOrder=4;
+  const bagGroup=new THREE.Group();
+  bagGroup.add(bagFront,sealTop,sealBot,sealLeft,sealRight,zipStrip,...cornerMeshes);
+  scene.add(bagGroup,tableMesh);
+  let sealBag=null; // 奶糖：糖纸外再套的自封袋（覆盖袋面，见 bag-feel.js）
   // 竹蒸笼底座：小笼包坐在蒸笼上，不再是塑料袋里的一颗球。
   // 圆壁 + 竹篾底 + 两道箍，包体压扁时蒸笼不动，只当餐具语境。
   const steamerGroup=(()=>{
@@ -638,8 +642,12 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
     candyPocket=null;
     bagGroup.visible=!!toy.bag&&!toy.twistWrap;tableMesh.visible=!toy.twistWrap;
     steamerGroup.visible=!!toy.steamer;
-    // 蒸笼款弱化塑料袋：封口条藏起来，膜只当蒸汽罩的微光，不抢主体
-    sealTop.visible=sealBot.visible=!toy.steamer;
+    // 蒸笼款袋面明显起来（四边热封+自封条+膜面加强），蒸笼保留当餐具语境
+    sealTop.visible=sealBot.visible=sealLeft.visible=sealRight.visible=zipStrip.visible=true;
+    for(const m of cornerMeshes)m.visible=true;
+    materials.bagBoost.value=toy.steamer?1:0;
+    bagGroup.scale.x=1;materials.bagTension.value=0;
+    if(sealBag)sealBag.group.visible=!!toy.twistWrap;
     if(toy.twistWrap&&!candyWrapper){candyWrapper=createCandyWrapper(THREE);scene.add(candyWrapper.group);}
     if(candyWrapper)candyWrapper.group.visible=!!toy.twistWrap;
     let x1=0,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;
@@ -647,8 +655,8 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
     tableZ=z0;restHeight=z1-z0;
     tableMesh.position.set(0,0,tableZ-(toy.bag?0.012:T+0.004));
     if(!toy.bag)return;
-    // 袋子四周留出更宽的活动余量：玩具可以大幅摊开，碎屑和汁液仍留在袋内
-    BX=x1+0.68;BY0=y0-0.68;BY1=y1+0.68;TY0=y0;TY1=y1;
+    // 袋子四周比番茄宽一圈：压扁时番茄往四周摊开、汁流到旁边，都还在袋子里
+    BX=x1+0.36;BY0=y0-0.36;BY1=y1+0.36;TY0=y0;TY1=y1;
     if(toy.twistWrap){
       const cy=(y0+y1)*0.5;
       candyPocket=new CandyPocket(BX,cy);
@@ -663,7 +671,23 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
     }
     materials.bagSize.set(2*BX,BY1-BY0);
     sealTop.scale.set(2*BX,SEAL,1);sealTop.position.set(0,BY1+SEAL/2,tableZ+0.004);sealBot.scale.set(2*BX,SEAL,1);sealBot.position.set(0,BY0-SEAL/2,tableZ+0.004);
+    sealLeft.scale.set(BY1-BY0,SEAL,1);sealLeft.rotation.z=Math.PI/2;sealLeft.position.set(-BX-SEAL/2,(BY0+BY1)/2,tableZ+0.004);
+    sealRight.scale.set(BY1-BY0,SEAL,1);sealRight.rotation.z=Math.PI/2;sealRight.position.set(BX+SEAL/2,(BY0+BY1)/2,tableZ+0.004);
+    zipStrip.scale.set(2*BX-0.1,0.09,1);zipStrip.position.set(0,BY1-0.055,tableZ+0.008);
+    {let ci=0;for(const sx of [-1,1])for(const sy of [-1,1]){
+      const s=0.30,x0=sx*BX,y0=sy>0?BY1:BY0,pos=cornerMeshes[ci++].geometry.attributes.position;
+      pos.setXYZ(0,x0,y0,tableZ+0.006);pos.setXYZ(1,x0-sx*s,y0,tableZ+0.006);pos.setXYZ(2,x0,y0-sy*s,tableZ+0.006);
+      pos.needsUpdate=true;cornerMeshes[ci-1].geometry.computeVertexNormals();}}
     sealTex.repeat.set(2*BX*3,1);sealTex.needsUpdate=true;
+    if(toy.twistWrap){
+      // 糖纸外再套自封袋：罩住糖身+两端扭结翅，袋面在糖纸之外，碎片不出袋
+      if(!sealBag){
+        sealBag=createBagOverlay(THREE,{x:2.28,y0:(y0+y1)/2-1.04,y1:(y0+y1)/2+1.04,
+          floor:tableZ,label:toy.name,zip:true,airGap:0.07,dentDepth:0.20});
+        scene.add(sealBag.group);
+      }
+      sealBag.group.visible=true;sealBag.reset();
+    }
     if(toy.steamer){
       // 蒸笼顶面贴着包底，包体坐在竹篾上
       steamerGroup.position.set(0,(y0+y1)/2,tableZ-0.10);
@@ -692,6 +716,7 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
       for(let i=0;i<BGX;i++){const k=j*BGX+i;p[3*k]=-BX+2*BX*i/(BGX-1);p[3*k+1]=y;p[3*k+2]=H[k];lf[k]=H[k]-tableZ;}}
     m.geometry.attributes.position.needsUpdate=true;m.geometry.attributes.lift.needsUpdate=true;m.geometry.computeVertexNormals();
   }
+  let bagPrevPress=0,bagRippleAge=9,bagRippleAmp=0,bagLastUv=[0.5,0.5],bagStretch=0;
   function updateBag(iters){
     if(!toy.bag)return;
     obF.fill(tableZ+0.008);if(candyPocket)capF.set(candyFilmCap);else capF.fill(9);
@@ -723,7 +748,46 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
     }
     relaxSheet(bagF,obF,capF,iters);
     if(candyPocket)candyWrapper.update(points,tableZ,candyFilmHeight,fingers,candyPocket);
-    else writeSheet(bagFront,bagF);
+    else{
+      // 袋面状态：按压点（放射褶皱）、空气鼓包、松开波纹、双手外拉绷紧
+      const presses=[];let pressSum=0,pullSpan=0;
+      const pullPts=[];
+      for(const f of fingers.values()){
+        if(typeof f.sqx==='number'&&f.p>0.01){presses.push(f);pressSum+=f.p;bagLastUv=[(f.sqx+BX)/(2*BX),(f.sqy-BY0)/(BY1-BY0)];}
+        if(f.pullGrip&&typeof f.sqx==='number')pullPts.push(f.sqx);
+      }
+      if(pullPts.length>=2)pullSpan=Math.max(...pullPts)-Math.min(...pullPts);
+      const stretchTgt=pullSpan?clamp((pullSpan/2-0.6)/0.85,0,1):0;
+      bagStretch+=(stretchTgt-bagStretch)*0.18;
+      bagGroup.scale.x=1+0.12*bagStretch;materials.bagTension.value=bagStretch;
+      if(bagPrevPress>0.35&&pressSum<bagPrevPress-0.35){bagRippleAge=0;bagRippleAmp=Math.min(1,bagPrevPress);}
+      bagPrevPress=pressSum;
+      if(bagRippleAge<1.2)bagRippleAge+=1/60;
+      materials.bagRipple.set(bagLastUv[0],bagLastUv[1],bagRippleAge,
+        bagRippleAge<1.2?bagRippleAmp*Math.exp(-bagRippleAge*2.2):0);
+      for(let i=0;i<4;i++){
+        const u=materials.bagPress[i],f=presses[i];
+        if(f)u.set((f.sqx+BX)/(2*BX),(f.sqy-BY0)/(BY1-BY0),Math.min(1,f.p),0.20+0.10*f.p);
+        else u.z=0;
+      }
+      const pressAvg=Math.min(1,pressSum);
+      const rx=(bagLastUv[0]-0.5)*2*BX,ry=BY0+bagLastUv[1]*(BY1-BY0);
+      for(let j=1;j<BGY-1;j++){const y=BY0+(BY1-BY0)*j/(BGY-1);
+        for(let i=1;i<BGX-1;i++){const x=-BX+2*BX*i/(BGX-1),k=j*BGX+i;
+          let near=0;
+          for(const f of presses){const d2=(x-f.sqx)**2+(y-f.sqy)**2;near=Math.max(near,f.p*Math.exp(-d2/0.16));}
+          // 空气鼓包：没按处膜与本体留间隙，按压时空气挤向四周鼓更高；按压处贴合
+          const air=tableZ+(0.045+0.10*pressAvg)*pouchShape(x,y)*(1-Math.min(1,near*1.4));
+          if(air>bagF[k])bagF[k]=Math.min(capF[k],air);
+          if(bagRippleAge<1.2&&bagRippleAmp>0){
+            const d=Math.hypot(x-rx,y-ry);
+            bagF[k]+=0.030*bagRippleAmp*Math.sin(d*20-bagRippleAge*24)
+              *Math.exp(-d*2.2)*Math.exp(-bagRippleAge*3.0)*pouchShape(x,y);
+          }
+          if(bagF[k]<tableZ+0.006)bagF[k]=tableZ+0.006;
+        }}
+      writeSheet(bagFront,bagF);
+    }
   }
   // 碎片、渣：只能待在袋子里（桌面以上、上面那片膜以下、封口以内），落下来就躺在底膜上
   function tableContact(p,v,r){
@@ -776,23 +840,36 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
   // 膜在这儿往哪边低（往低处流用）
   function bagSlope(x,y,out){const e=0.04;out.x=(bagH(bagF,x+e,y)-bagH(bagF,x-e,y))/(2*e);out.y=(bagH(bagF,x,y+e)-bagH(bagF,x,y-e))/(2*e);return out;}
   const slp={x:0,y:0}, dropCenter=new THREE.Vector3();
-  // 软捏反馈：不做爆炸喷射，只在受压处出现细小裂纹、少量渗汁和贴袋湿痕。
-  function bigBurst(x,y){
-    let z=tableZ;
-    for(let i=0;i<vertexCount;i++){const dx=points[3*i]-x,dy=points[3*i+1]-y;if(dx*dx+dy*dy<0.04&&points[3*i+2]>z)z=points[3*i+2];}
-    // 只让受力点附近的脆皮松裂，不整圈炸开或把中心整块炸碎。
+  // 压破：这一圈的脆皮一下子全裂开，正中间的几片压碎，汁往四周爆出来
+  function breakCrustAt(x,y,frontOnly=false){
     for(const j of joints){
       if(j.cracked||pieces[j.a].crushed||pieces[j.b].crushed)continue;
       const s=j.anchor*3;
-      if((points[s]-x)**2+(points[s+1]-y)**2<0.16)crackJoint(j);
+      if((!frontOnly||restNormals[s+2]>-0.35)&&(points[s]-x)**2+(points[s+1]-y)**2<0.36)crackJoint(j);
     }
-    const J=toy.juice,k=Math.min(1,juiceLeft/30);
-    // 少量汁液在袋底缓慢渗开，不向外喷射。
-    for(let i=0;i<3;i++)spawnDrop(x+rand(-0.045,0.045),y+rand(-0.04,0.04),z-0.015,rand(-0.10,0.10),rand(-0.08,0.08),rand(-0.12,0.02),rand(J.size[0]*0.55,J.size[1]*0.72));
-    if(toy.bag){paintJuice(x,y,0.075,0.22);paintJuice(x+rand(-0.04,0.04),y+rand(-0.035,0.035),0.045,0.16);}
-    for(let i=0;i<vertexCount;i++){const d=Math.hypot(points[3*i]-x,points[3*i+1]-y);if(d<0.30)juiceStain[i]=Math.min(1,juiceStain[i]+0.22*k*(1-d/0.30));}
-    juiceJU=true;juiceLeft-=8*k;bursts.push({x,y,z});
-    feedback.crush(0.72);feedback.squish(0.85);if(toy.bag)feedback.crinkle(0.38);
+    for(const P of pieces){
+      if(P.crushed)continue;
+      const a=P.anchor*3;
+      if((!frontOnly||restNormals[a+2]>-0.35)&&(points[a]-x)**2+(points[a+1]-y)**2<0.08)crushPiece(P);
+    }
+  }
+  function bigBurst(x,y){
+    let z=tableZ;for(let i=0;i<vertexCount;i++){const dx=points[3*i]-x,dy=points[3*i+1]-y;if(dx*dx+dy*dy<0.04&&points[3*i+2]>z)z=points[3*i+2];}
+    breakCrustAt(x,y);
+    const J=toy.juice,jets=4+(Math.random()*3|0),k=Math.min(1,juiceLeft/30);
+    for(let q=0;q<jets;q++){
+      const a=rand(0,6.28)+q*6.28/jets,cx=Math.cos(a),cy=Math.sin(a);
+      for(let i=0;i<Math.round(26*k)+8;i++){const sp=rand(1.5,4.2); // 爆珠被挤向四周，撞袋面溅开淌下
+        spawnDrop(x+cx*0.05,y+cy*0.05,z+0.01,cx*sp+rand(-0.5,0.5),cy*sp+rand(-0.5,0.5),rand(0.3,1.8),rand(J.size[0],J.size[1])*1.45);}
+      // 一股汁喷到膜上：从压破的地方往外一道
+      for(let t=0.03;t<0.62*k+0.14;t+=0.025)paintJuice(x+cx*t+rand(-0.02,0.02),y+cy*t+rand(-0.02,0.02),0.065*(1-t)+0.016,0.42);
+    }
+    // 中间那一摊：几块大小不一、挤在一起的汁（一个正圆在亮亮的膜上看着像个红球）
+    for(let i=0;i<13;i++){const a=rand(0,6.28),d=rand(0,0.18)*(0.5+k*0.5);paintJuice(x+Math.cos(a)*d,y+Math.sin(a)*d*0.8,rand(0.04,0.11)*(0.6+k*0.5),rand(0.34,0.48));}
+    for(let i=0;i<vertexCount;i++){const d=Math.hypot(points[3*i]-x,points[3*i+1]-y);if(d<0.75)juiceStain[i]=Math.min(1,juiceStain[i]+1.1*k*(1-d/0.75));}
+    juiceJU=true;juiceLeft-=26*k;bursts.push({x,y,z});
+    ev.juice++; // 爆浆咕叽由主程序统一触发（feedback.flush），这里只报事件
+    feedback.snap(3);feedback.crush(1.5);feedback.vibrate('burst');
   }
   function spawnDrop(x,y,z,vx,vy,vz,s){
     const k=dropNext;dropNext=(dropNext+1)%JMAX;
@@ -802,13 +879,13 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
   function juiceBurst(x,y,z,nx,ny,nz,k){
     if(!toy.juice||juiceLeft<=0)return;
     const J=toy.juice;k=clamp(k,0.15,1.2)*Math.min(1,juiceLeft/12);
-    const n=Math.round(6+20*k);
+    const n=Math.round(10+34*k);
     for(let i=0;i<n;i++){const sp=rand(0.8,2.6)*(0.5+k);
       spawnDrop(x+nx*0.03,y+ny*0.03,z+nz*0.03,nx*sp+rand(-0.9,0.9),ny*sp+rand(-0.4,1.0),nz*sp+rand(-0.9,0.9),rand(J.size[0],J.size[1]));}
-    const r=0.42;
+    const r=0.55;
     for(let i=0;i<vertexCount;i++){const d=Math.hypot(points[3*i]-x,points[3*i+1]-y,points[3*i+2]-z);if(d<r)juiceStain[i]=Math.min(1,juiceStain[i]+0.95*k*(1-d/r));}
     juiceJU=true;juiceLeft-=4*k;
-    feedback.splash(k*0.8);feedback.vibrate('juice');
+    ev.juice++; // 咕叽+震动由 feedback.flush 统一触发
   }
   function updateJuice(dt){
     if(!toy.juice)return;
@@ -834,10 +911,7 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
         if(d.st===0){   // 在飞（往桌面落）
           d.v.z-=7*dt;d.v.multiplyScalar(1-1.5*dt);d.p.addScaledVector(d.v,dt);
           if(ellPush(d.p.x,d.p.y,d.p.z,push)&&d.v.z<0&&Math.random()<0.5){d.st=2;d.vi=nearestVertex(d.p.x,d.p.y,d.p.z);juiceStain[d.vi]=Math.min(1,juiceStain[d.vi]+0.3);juiceJU=true;}
-          else if(!toy.bag){
-            // 开放式款式没有袋壁：液滴可飞出主体轮廓，直到自然落到桌面才消失。
-            if(d.p.z<tableZ+d.s)d.on=false;
-          }else{
+          else{
             if(Math.abs(d.p.x)>BX-d.s){d.p.x=Math.sign(d.p.x)*(BX-d.s);d.v.x*=-0.3;}
             if(d.p.y>BY1-d.s){d.p.y=BY1-d.s;d.v.y*=-0.3;}else if(d.p.y<BY0+d.s){d.p.y=BY0+d.s;d.v.y*=-0.3;}
             const top=bagH(bagF,d.p.x,d.p.y);
@@ -868,12 +942,33 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
     dropsLive=live>0;
   }
   // 隔着袋子捏：手指一按下、一挪动，塑料袋就沙沙响
-  let crk=0,crkT=0,prevF=new Set();
+  let crk=0,crkT=0,prevF=new Map(),tensionT=0;
   function bagSounds(dt){
     if(!toy.bag){prevF.clear();return;}
-    for(const [id,f] of fingers){if(!prevF.has(id))crk+=0.9;crk+=Math.min(3,f.vel.length())*dt*1.5;}
-    prevF=new Set(fingers.keys());crk*=Math.exp(-dt*0.5);
-    const n=performance.now();if(crk>=1&&n-crkT>70){feedback.crinkle(Math.min(1,0.4+crk*0.3));crk=0;crkT=n;}
+    const n=performance.now();
+    let depth=0,pan=0,moving=0;
+    for(const [id,f] of fingers){
+      const prev=prevF.get(id);
+      if(!prev)crk+=0.9; // 手指/手势一落袋面就沙沙
+      else{
+        const mv=Math.hypot((f.sqx||0)-prev.x,(f.sqy||0)-prev.y);
+        moving+=mv;crk+=Math.min(3,f.vel.length())*dt*1.5+mv*2.2+Math.max(0,(f.p||0)-prev.p)*2.4;
+      }
+      depth=Math.max(depth,f.p||0);
+      if(typeof f.sqx==='number')pan=clamp(f.sqx/Math.max(BX,0.6),-0.85,0.85);
+      prevF.set(id,{x:f.sqx||0,y:f.sqy||0,p:f.p||0});
+    }
+    for(const [id,prev] of prevF)if(!fingers.has(id)){
+      if(prev.p>0.3)feedback.bagRelease(Math.min(1.1,0.35+prev.p*0.7),clamp(prev.x/Math.max(BX,0.6),-0.85,0.85)); // 松开哗啦
+      prevF.delete(id);
+    }
+    crk*=Math.exp(-dt*0.5);
+    // 捏深越密：间隔 95ms -> 38ms，颗粒强度随深度
+    const interval=95-57*Math.min(1,depth);
+    if(crk>=0.55&&n-crkT>interval){feedback.crinkle(Math.min(1.15,0.30+crk*0.25+depth*0.45),pan);crk=0;crkT=n;}
+    // 抓爆/深压/外拉：袋子绷紧声（节流，不盖裂壳）
+    const pull=[...fingers.values()].filter(f=>f.pullGrip);
+    if((depth>0.78||pull.length>=2)&&n-tensionT>420){feedback.bagTension(0.45+depth*0.55,pan);tensionT=n;}
   }
 
   let uiTick=0;
@@ -923,7 +1018,7 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
       camera.position.set(0,target.y-Math.sin(tilt)*distance,target.z+Math.cos(tilt)*distance);
       camera.lookAt(target);camera.updateMatrixWorld();
       // 只量复位时的实体和包装。桌面、投影以及按出来的形变都不参与取景。
-      const meshes=toy.twistWrap?[candyWrapper.film]:toy.bag?bagGroup.children:pieces.map(p=>p.mesh);
+      const meshes=toy.twistWrap?[candyWrapper.film]:toy.frameBag?bagGroup.children:pieces.map(p=>p.mesh);
       restingFrame=ToyFrame.fromMeshes(camera,meshes);
       if(toy.twistWrap)sun.position.set(-3.0,2.9,tableZ+5.9);
       else if(toy.bag)sun.position.set(-1.8,2.2,tableZ+6.5);
@@ -964,21 +1059,22 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
   function advancePointer(f,rr,dt) {
     f.hold+=dt;
     if(f.area0>0&&f.area>0)f.boost=clamp((f.area/f.area0-1)*0.8,0,0.5);
-    const pressDuration=toy.pressDuration??2.4;const t=clamp(f.hold/pressDuration,0,1), ramp=t*t*(3-2*t);
+    const t=clamp(f.hold/1.1,0,1), ramp=t*t*(3-2*t);
     const p=clamp(ramp+f.boost,0,1);f.p=p;
-    const dT=0.04+p*DMAX;
+    const bp=bagPressCurve(p); // 两段阻力：浅压先压空气，深压才压本体
+    const dT=0.04+bp*DMAX;
     f.contact.copy(f.c).addScaledVector(f.dir,f.r);
-    pressShell(f,dT,dt,toy.pressResponse??13);
+    pressShell(f,dT,dt,22);
     tmpV.copy(rr.origin).addScaledVector(rr.direction,f.t0).addScaledVector(f.dir,f.depth-f.r);
     if(tmpV.z<tableZ+f.r+0.04)tmpV.z=tableZ+f.r+0.04;
     // 整颗压扁：按得越久压得越扁；手指挪动时，压的地方跟着挪
-    const tgt=f.p*SQ_MAX*Math.max(0,f.sqTop-tableZ);   // 按这儿现在有多厚来算，已经压扁的地方不会再被按到贴桌
+    const tgt=bagPressCurve(f.p)*SQ_MAX*Math.max(0,f.sqTop-tableZ);   // 两段阻力后的压扁量；按这儿现在有多厚来算
     // 手指离“停下来时的位置”挪了多远（累计，慢慢拖也算动；手机触屏本身抖一两个像素不算）
     if(f.ax===undefined){f.ax=f.sx;f.ay=f.sy;}
     const mv=Math.hypot(f.sx-f.ax,f.sy-f.ay);
     f.steady=mv<4&&Math.abs(tgt-(f.tgt0??-1))<0.0015&&Math.abs(tgt-f.sq)<0.004;f.tgt0=tgt;   // 这一下已经按到位、手指也没动
     if(!f.steady){f.ax=f.sx;f.ay=f.sy;}
-    f.sq+=(tgt-f.sq)*(1-Math.exp(-dt*(toy.squeezeResponse??5)));
+    f.sq+=(tgt-f.sq)*(1-Math.exp(-dt*5));
     const hitTime=(f.sqTop-rr.origin.z)/rr.direction.z;if(hitTime>0){f.sqx=rr.origin.x+rr.direction.x*hitTime;f.sqy=rr.origin.y+rr.direction.y*hitTime;}
     f.c.copy(tmpV);
   }
@@ -1012,10 +1108,11 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
     rememberHeights(f);
   }
   function advanceThumb(f,pr,centerZ,dt) {
-    const dT=0.03+pr*DMAX, sz=centerZ+f.zref;
-    const tgt=pr*SQ_MAX*Math.max(0,f.sqTop-tableZ);
+    const bp=bagPressCurve(pr); // 两段阻力：先压空气后压本体
+    const dT=0.03+bp*DMAX, sz=centerZ+f.zref;
+    const tgt=bp*SQ_MAX*Math.max(0,f.sqTop-tableZ);
     f.steady=Math.abs(tgt-(f.tgt0??-1))<0.0015&&Math.abs(tgt-f.sq)<0.004;f.tgt0=tgt;
-    f.sq+=(tgt-f.sq)*(1-Math.exp(-dt*(toy.squeezeResponse??5)));
+    f.sq+=(tgt-f.sq)*(1-Math.exp(-dt*5));
     f.contact.set(f.bx,f.by,sz).addScaledVector(f.dir,f.depth);
     pressShell(f,dT,dt,18);
     f.c.set(f.bx,f.by,sz).addScaledVector(f.dir,f.depth-f.r);
@@ -1028,7 +1125,6 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
 
   function select(nextToy) {
     toy=nextToy;
-    feedback.setProfile?.(toy.sound);
     restingFrame=null;
     setSurfaceMesh(toy.mold||sphereMesh);
     restVolume=surface.reshape(toy);
@@ -1063,8 +1159,8 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
     calibrate();idleT=10;
     // 袋装：汁、溅在袋子上的印子、袋底的汁都清掉，袋子重新搭好
     for(let k=0;k<JMAX;k++){drops[k].on=false;dropMesh.setMatrixAt(k,zeroM);}dropMesh.instanceMatrix.needsUpdate=true;dropsLive=false;
-    juiceStain.fill(0);coreGeo.attributes.juice.needsUpdate=true;juiceLeft=toy.juice?140:0;
-    jg.clearRect(0,0,512,512);crk=0;prevF.clear();
+    juiceStain.fill(0);coreGeo.attributes.juice.needsUpdate=true;juiceLeft=toy.juice?420:0; // 爆浆量 x3：捏碎版要喷要淌
+    jg.clearRect(0,0,512,512);crk=0;prevF.clear();bagPrevPress=0;bagRippleAge=9;bagStretch=0;bagGroup.scale.x=1;sealBag?.reset();
     bursts=[];
     if(toy.bag){bagF.fill(tableZ);updateBag(300);composeBag();}
     uiTick=7;syncScene();
@@ -1102,6 +1198,17 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
       for(const f of fingers.values()){if(f.squish>0.06){ev.squish=Math.max(ev.squish,Math.min(1,f.squish*4));f.squish=0;}}
     }
     if(!toy.twistWrap||!still||previousFingers!==fingers.size)updateBag(12);
+    if(toy.twistWrap&&sealBag){
+      const pull=[...fingers.values()].filter(f=>f.pullGrip&&typeof f.sqx==='number');
+      const span=pull.length>=2?Math.max(...pull.map(f=>f.sqx))-Math.min(...pull.map(f=>f.sqx)):0;
+      const stretch=span?clamp((span/2-0.9)/1.1,0,1):0;
+      const cy=(BY0+BY1)/2;
+      sealBag.update(dt,fingers.values(),(x,y)=>{
+        const body=Math.max(0,1-(x/1.42)**2-((y-cy)/0.86)**2);
+        const wing=Math.abs(x)>1.3?0.16*Math.max(0,1-Math.abs(Math.abs(x)-1.75)/0.55):0;
+        return tableZ+Math.max(restHeight*Math.sqrt(body),wing);
+      },stretch);
+    }
     updateCrumbs(dt);if(!still)updateChips(dt);updateJuice(dt);bagSounds(dt);
     syncScene();
     return true;
@@ -1110,6 +1217,11 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
     scene, select, reset, advance, fit, beginPointer, advancePointer, keyboardPoint,
     handBounds, surfaceZ, beginThumb, advanceThumb,
     get shellThickness() { return T; },
+    get floorZ() { return tableZ; }, // 碎片落地平面（桌面/蒸笼底）
+    get bagBounds() { // 碎片/爆珠围堵范围（奶糖按外自封袋，其余按 BX/BY）
+      if(toy?.twistWrap&&sealBag)return {...sealBag.bounds,ceil:tableZ+restHeight+0.22};
+      return toy?.bag?{x:BX,y0:BY0,y1:BY1,floor:tableZ,ceil:tableZ+restHeight+0.16}:null;
+    },
     round() { rounding=0.9; }
   };
 }
