@@ -223,7 +223,7 @@ function createToyFeedback(fingers, onMute) {
   });
 
   return {
-    setProfile(profile) { toySound={...toySound,...(profile||{})}; },
+    setProfile(profile) { toySound={crunch:1,squish:1,crinkle:1,pitch:1,impact:1,kind:'default',...(profile||{})}; },
     unlock: audio, pick: sPick, gesturePress, canVibrate, isIOS, snap: sSnap, crush: sCrush, splash: sSplash, squish: sSquish, crinkle: sCrinkle,
     vibrate: haptic, flush: flushEvents,
     touchEnded() { lastTouch = performance.now(); },
