@@ -121,6 +121,7 @@
 
 <div id="topright">
   <button id="reset" class="pillbtn glass" title="把这只捏捏恢复成全新的">↺ 重置</button>
+  <button id="hapBtn" class="pillbtn glass" title="震动开关，点一下试震">震动 开</button>
   <button id="sound" class="icon glass" title="声音">🔊</button>
 </div>
 
@@ -231,23 +232,35 @@ const SUBSTEPS = 6, GRAVITY = 6, K_ANCHOR = 150, FINGER_SPEED = 9;
 const coarse = matchMedia('(pointer: coarse)').matches;
 // ── 反馈层：捏下去要有“一下一下”的实感。iPhone 网页没有震动接口，
 //    用 iOS 触感开关试着触发系统触感，再用画面轻震+波纹+声音瞬态补齐 ──
-let fbX = innerWidth / 2, fbY = innerHeight / 2, fbLast = 0, fbHap = 0;
-addEventListener('pointerdown', e => { fbX = e.clientX; fbY = e.clientY; }, { capture: true, passive: true });
-addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') { fbX = e.clientX; fbY = e.clientY; } }, { capture: true, passive: true });
-window.axinFeedback = (kind) => {
+let fbX = innerWidth / 2, fbY = innerHeight / 2, fbLast = 0, fbHap = 0, hapOn = true;
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function fireHaptic(kind) {
+  if (!hapOn) return;
   const now = performance.now();
-  const gap = kind === 'snap' ? 90 : kind === 'press' ? 120 : 70;
-  if (now - fbLast < gap && kind !== 'snap') return;
-  fbLast = now;
-  // 震动节奏原样搬咱们六款 feedback.js：爆开 [40,30,70]、压碎 [26,40,18]、开裂 15~24ms
+  if (now - fbHap < 45 && kind !== 'snap') return;
+  fbHap = now;
+  // iPhone 优先走触感开关：有些浏览器里 navigator.vibrate 存在但根本不震，只认它就会哑火
+  if (isIOS) {
+    const h = document.getElementById('hapticWrap');
+    if (h) { try { h.click(); } catch (e) {} }
+    if (kind === 'snap') setTimeout(() => { try { h && h.click(); } catch (e) {} }, 95);
+  }
   if (typeof navigator.vibrate === 'function') {
     const pat = kind === 'snap' ? [40, 30, 70] : kind === 'crack' ? 19 : kind === 'press' ? 15 : 10;
     try { navigator.vibrate(pat); } catch (e) {}
-  } else if (now - fbHap > 70) {                // iPhone：点触感开关的 label，系统给一下触感（六款同款做法）
-    fbHap = now;
-    const h = document.getElementById('hapticWrap');
-    if (h) { try { h.click(); } catch (e) {} }
   }
+}
+addEventListener('pointerdown', e => {
+  fbX = e.clientX; fbY = e.clientY;
+  if (document.body.classList.contains('playing') && e.target.id === 'stage') fireHaptic('press');   // 按下那一刻就在手势里触发，不等命中判定
+}, { capture: true, passive: true });
+addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') { fbX = e.clientX; fbY = e.clientY; } }, { capture: true, passive: true });
+window.axinFeedback = (kind) => {
+  const now = performance.now();
+  const gap = kind === 'snap' ? 80 : kind === 'press' ? 100 : 45;
+  if (now - fbLast < gap && kind !== 'snap') return;
+  fbLast = now;
+  fireHaptic(kind);
   const cv = document.getElementById('stage');
   if (cv && cv.animate) {
     const a = kind === 'snap' ? 4.5 : kind === 'press' ? 1.6 : 2.2;
@@ -3330,6 +3343,11 @@ document.getElementById('back').onclick = () => {
   for (const f of fingers) scene.remove(f.mesh);
   fingers.length = 0; touches.clear(); controls.enabled = true;
   playing = false; document.body.classList.remove('playing'); hintStop();
+};
+document.getElementById('hapBtn').onclick = (e) => {
+  hapOn = !hapOn;
+  e.currentTarget.textContent = hapOn ? '震动 开' : '震动 关';
+  if (hapOn) { fbHap = 0; fireHaptic('snap'); }
 };
 makeThumbs();
 requestAnimationFrame(frame);
