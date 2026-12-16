@@ -120,10 +120,26 @@ function makeSnackToy(name, kind, colours, background, juice, hardness) {
     help:name+'：用摄像头手势、鼠标或手指按压。慢慢挤压会产生局部凹陷，持续用力会让外层逐步开裂，松开后软芯自然回弹。',
     bag:true,displayScale:1.0,shape:snackShape(kind),draw:drawSnack(kind,base,accent,detail),
     shell:{thickness:kind==='chicken'?.026:undefined,rough:hardness<.4?.25:.42,coat:hardness<.4?.62:.38,coatRough:.25,edge:[.98,.88,.72],edgeAmt:.38,speck:.025,grain:.8},
-    sound:kind==='chicken'?{kind:'chicken',crunch:1.85,squish:.28,crinkle:.72,pitch:1.28,impact:1.25}:kind==='mochi'?{kind:'mochi',crunch:.38,squish:1.65,crinkle:.25,pitch:.82,impact:.7}:kind==='jelly'?{kind:'jelly',crunch:.22,squish:1.35,crinkle:.18,pitch:.72,impact:.55}:kind==='croissant'?{kind:'croissant',crunch:1.5,squish:.42,crinkle:.55,pitch:1.12,impact:1.1}:{kind:'default',crunch:1,squish:1,crinkle:1,pitch:1,impact:1},
+    sound:(()=>{
+      const profiles={
+        dumpling:{kind:'dumpling',crunch:1.35,squish:.72,crinkle:.8,pitch:1.08,impact:1.1},
+        pineapple:{kind:'pineapple',crunch:1.2,squish:.68,crinkle:.9,pitch:1.16,impact:1.05},
+        yolk:{kind:'yolk',crunch:.72,squish:1.22,crinkle:.32,pitch:.94,impact:.8},
+        mochi:{kind:'mochi',crunch:.38,squish:1.65,crinkle:.25,pitch:.82,impact:.7},
+        chicken:{kind:'chicken',crunch:1.85,squish:.48,crinkle:.9,pitch:1.28,impact:1.25},
+        milk:{kind:'milk',crunch:.28,squish:1.5,crinkle:.35,pitch:.78,impact:.65},
+        peach:{kind:'peach',crunch:.3,squish:1.48,crinkle:.22,pitch:.86,impact:.62},
+        jelly:{kind:'jelly',crunch:.22,squish:1.35,crinkle:.18,pitch:.72,impact:.55},
+        croissant:{kind:'croissant',crunch:1.65,squish:.5,crinkle:.72,pitch:1.18,impact:1.12},
+        burger:{kind:'burger',crunch:1.05,squish:.92,crinkle:.5,pitch:1.02,impact:1.0},
+        donut:{kind:'donut',crunch:1.42,squish:.62,crinkle:.48,pitch:1.12,impact:1.08},
+        mango:{kind:'mango',crunch:.35,squish:1.38,crinkle:.2,pitch:.88,impact:.72}
+      };
+      return profiles[kind]||{kind:'default',crunch:1,squish:1,crinkle:1,pitch:1,impact:1};
+    })(),
     core,coreSheen:'#FFF0DF',chip:[accent,detail],crumb:[detail,base],
     juice:{word:'爆浆',color:accent,core:juice,size:[.016,.04],drip:[.22,.55]},
-    hardness,flex:kind==='chicken'?.085:hardness<.35?.045:.075,pressDepth:kind==='chicken'?.38:.28
+    hardness,flex:kind==='chicken'?.085:hardness<.25?.065:hardness>.65?.105:.085,pressDepth:kind==='chicken'?.38:hardness>.65?.36:hardness<.25?.34:.32
   };
 }
 
