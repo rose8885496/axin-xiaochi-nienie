@@ -61,8 +61,8 @@
   var fail=document.getElementById('fail');
   function showFail(text){if(!fail)return;fail.textContent=text;fail.hidden=false;}
   window.__showCuipiFail=showFail;
-  // 只查 WebGL2 接口是否存在，不真建上下文：iOS 上探测上下文释放是异步的，会挤占主渲染器配额。
-  if(!window.WebGL2RenderingContext){window.__cuipiFailed=true;showFail('这个浏览器没打开 3D（WebGL），原六款捏不了。换个浏览器，或在系统设置里打开硬件加速再试。');}
+  // 不在这里用接口存在性误报：Safari 上 WebGL2RenderingContext 全局可能不存在但 getContext('webgl2') 能用。
+  // 真因由主模块真创建上下文后区分报错（模块加载失败 / WebGL 上下文创建失败 / 上下文丢失）。
   setTimeout(function(){
     if(!window.__cuipiReady&&!window.__cuipiFailed)showFail('3D 还在载入，网络慢时要多等一会儿。');
   },12000);
@@ -160,11 +160,11 @@ import(threeUrl).then(THREE => {
     dispose() {}
   }
   startSqueezeGame(THREE, RoomEnvironment);
-}).catch(() => {
+}).catch(err => {
   if (window.__cuipiReady) return;
-  const alreadyFailed = window.__cuipiFailed;
   window.__cuipiFailed = true;
-  if (!alreadyFailed) window.__showCuipiFail('3D 场景未能启动。请完整解压项目，用启动脚本打开，并确认浏览器已启用图形加速。');
+  // 区分真因：这里是 three 模块没载入（网络/缓存/文件问题），不是 WebGL 没开。
+  window.__showCuipiFail('3D 程序没载入成功，可能是网络或缓存问题。刷新页面再试一次。（模块加载失败：'+(err&&err.message?err.message:err)+'）');
 });
 </script>
 </body>
