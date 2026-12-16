@@ -174,6 +174,7 @@ function createToyFeedback(fingers, onMute) {
       if(toySound.kind==='chicken')sChickenCrunch(k);
       else if(toySound.kind==='mochi')sStickyMochi(k);
       else if(toySound.kind==='jelly')sJellyBoing(k);
+      else if(toySound.kind!=='default'){sSnackSignature(k);if(d>0.42)sSquish(Math.min(1,k*toySound.squish));if(d<0.72)sCrinkle(k*toySound.crinkle*0.45);}
       else {if(d>0.45)sCrack(k);else sCrinkle(k);if(d>0.65)sSquish(Math.min(1,k));}
       gestureAcc=0;gestureSndT=t;
     }
