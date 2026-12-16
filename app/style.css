@@ -178,7 +178,6 @@ body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--f-body);overflow:
   animation:again-pop .35s cubic-bezier(.2,1.6,.4,1)}
 .again:active{transform:translateX(-50%) scale(.97)}
 .again:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-.wreck-toast{position:absolute;left:50%;bottom:max(220px,calc(env(safe-area-inset-bottom) + 206px));transform:translateX(-50%);
   z-index:7;margin:0;padding:10px 20px;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:999px;
   font-size:17px;font-weight:600;color:var(--ink);white-space:nowrap;pointer-events:none;
   box-shadow:0 10px 26px rgba(60,30,10,.18);animation:again-pop .35s cubic-bezier(.2,1.6,.4,1)}
@@ -186,18 +185,10 @@ body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--f-body);overflow:
 @media (min-width:768px){
   .again{min-height:88px;min-width:400px;font-size:32px;padding:18px 48px;
     bottom:max(152px,calc(env(safe-area-inset-bottom) + 136px))}
-  .wreck-toast{font-size:20px;bottom:max(260px,calc(env(safe-area-inset-bottom) + 244px))}
 }
-@media (prefers-reduced-motion:reduce){.again,.wreck-toast{animation:none}}
+@media (prefers-reduced-motion:reduce){.again{animation:none}}
 
-/* 蓄力条 + 连击（手指模式 HUD；摄像头模式走 gesture-hud.hot） */
-.charge-hud{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;
   width:min(560px,calc(100% - 32px));background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:16px;
   padding:12px 16px;text-align:center;pointer-events:none;box-shadow:0 10px 32px rgba(31,42,38,.14)}
-.charge-hud strong{display:block;font-size:18px}.charge-hud span{display:block;color:var(--muted);font-size:14px;margin-top:2px}
-.charge-hud.hot strong,.gesture-hud.hot strong{color:#C0391F}
-.charge-hud.hot .hud-meter i,.gesture-hud.hot .hud-meter i{background:#E0231A}
-.combo{position:absolute;left:50%;top:max(96px,calc(env(safe-area-inset-top) + 84px));transform:translateX(-50%);z-index:7;
   margin:0;padding:8px 22px;background:#C0391F;color:#fff;border-radius:999px;font-size:20px;font-weight:800;
   pointer-events:none;box-shadow:0 10px 26px rgba(60,30,10,.3);animation:again-pop .3s cubic-bezier(.2,1.6,.4,1)}
-@media (min-width:768px){.combo{font-size:26px}}
