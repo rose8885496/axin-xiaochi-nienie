@@ -61,6 +61,11 @@
   var fail=document.getElementById('fail');
   function showFail(text){if(!fail)return;fail.textContent=text;fail.hidden=false;}
   window.__showCuipiFail=showFail;
+  // 真因可见：任何未捕获错误都写进横幅，用户截图即可定位，不再空白装没事。
+  window.addEventListener('error',function(e){
+    if(window.__cuipiReady&&!window.__cuipiFailed)return;
+    showFail('页面出错了，把这行字截图发我就能定位。（'+(e.message||e.type)+'）');
+  });
   // 不在这里用接口存在性误报：Safari 上 WebGL2RenderingContext 全局可能不存在但 getContext('webgl2') 能用。
   // 真因由主模块真创建上下文后区分报错（模块加载失败 / WebGL 上下文创建失败 / 上下文丢失）。
   setTimeout(function(){
@@ -114,8 +119,7 @@ window.__bindTap=function(el,fn){
 <script src="src/toys/apple/stack.js"></script>
 <script src="src/toys/egg.js"></script>
 <script src="src/toys/seal.js"></script>
-<script src="src/toys/osmanthus/audio.js"></script>
-<script src="src/toys/osmanthus/table.js"></script>
+<script src="src/toys/osmanthus/native.js"></script>
 <script src="src/toys/catalog.js"></script>
 
 <script src="src/main.js"></script>
