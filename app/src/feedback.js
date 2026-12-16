@@ -148,10 +148,38 @@ function createToyFeedback(fingers, onMute) {
     noiseHit(t,0.012,'bandpass',rand(2600,4200)*PITCH,0,1.3,0.22*k);noiseHit(t,0.03,'lowpass',900,0,0.8,0.12*k);}
   function sSquish(k){if(!okA())return;const t=actx.currentTime+0.002; // 黏土被压的闷声
     noiseHit(t,rand(0.1,0.16),'lowpass',rand(450,620),190,0.8,0.32*k,0.008);tone(t,0.09,'sine',rand(120,145),75,0.12*k,0.006);}
-  function sCrinkle(k){if(!okA())return;const t=actx.currentTime+0.002;   // 塑料袋沙沙：一串很细的咔哒 + 一点嘶嘶
-    const n=4+(Math.random()*6|0);let tt=t;
-    for(let i=0;i<n;i++){noiseHit(tt,rand(0.002,0.007),'highpass',rand(2500,6500),0,0.7,rand(0.025,0.07)*k);tt+=rand(0.004,0.025);}
-    noiseHit(t,rand(0.05,0.09),'bandpass',rand(2800,4200),0,0.6,0.035*k,0.01);}
+  // 塑料袋沙沙：高频颗粒 + 随机褶皱爆点，立体声跟按压点（pan -1~1）；捏得越深颗粒越密。
+  // 音量压在裂壳之下（单颗粒 <=0.07k），只当袋面存在感，不盖咔嚓。
+  function sCrinkle(k,pan){if(!okA())return;k=clamp(k,0.05,1.3);const t=actx.currentTime+0.002;
+    const savedPan=panX;if(typeof pan==='number')panX=clamp(pan,-0.85,0.85);
+    const n=Math.round(5+k*11+Math.random()*5);let tt=t;
+    for(let i=0;i<n;i++){
+      noiseHit(tt,rand(0.002,0.007),'highpass',rand(3200,8200),0,0.7,(0.018+0.052*grainGain())*k);
+      if(Math.random()<0.30) // 褶皱爆点：偶尔一下更亮的折声
+        noiseHit(tt,rand(0.003,0.009),'bandpass',rand(4200,9000),0,rand(1.5,3),rand(0.03,0.075)*k);
+      tt+=expGap(0.016)/(0.45+k);   // 指数间隔，越深越密
+    }
+    noiseHit(t,rand(0.05,0.10),'bandpass',rand(3000,4600),rand(2100,3000),0.55,0.032*k,0.01); // 嘶嘶底
+    panX=savedPan;}
+  // 抓爆/外拉时袋子绷紧：音调上滑的吱嘎 + 稀疏高频折声，像膜被拉到极限。
+  function sBagTension(k,pan){if(!okA())return;k=clamp(k,0.1,1.2);const t=actx.currentTime+0.002;
+    const savedPan=panX;if(typeof pan==='number')panX=clamp(pan,-0.85,0.85);
+    noiseHit(t,rand(0.10,0.16),'bandpass',rand(1500,2100),rand(3000,4200),3.2,0.055*k,0.012);
+    noiseHit(t+0.02,rand(0.08,0.12),'bandpass',rand(2400,3200),rand(4200,5600),4.0,0.038*k,0.010);
+    let tt=t;const n=3+(Math.random()*4|0);
+    for(let i=0;i<n;i++){noiseHit(tt,rand(0.002,0.006),'highpass',rand(4500,9000),0,0.7,rand(0.02,0.05)*k);tt+=expGap(0.03);}
+    panX=savedPan;}
+  // 松开哗啦回弹：袋面弹回去的一串哗啦 + 下滑嘶声。
+  function sBagRelease(k,pan){if(!okA())return;k=clamp(k,0.1,1.2);const t=actx.currentTime+0.002;
+    const savedPan=panX;if(typeof pan==='number')panX=clamp(pan,-0.85,0.85);
+    noiseHit(t,rand(0.14,0.22),'bandpass',rand(3400,4400),rand(1500,2100),0.6,0.07*k,0.006);
+    let tt=t;const n=Math.round(8+k*10);
+    for(let i=0;i<n;i++){
+      noiseHit(tt,rand(0.002,0.008),'highpass',rand(3000,8500),0,0.7,(0.02+0.055*grainGain())*k);
+      tt+=expGap(0.013);
+    }
+    noiseHit(t+rand(0.05,0.09),0.08,'bandpass',rand(2200,3000),rand(1200,1700),0.7,0.04*k,0.008);
+    panX=savedPan;}
   function sSplash(k){if(!okA())return;const t=actx.currentTime+0.002;   // 四段之四·爆浆咕叽：噗滋 + 咕嘟气泡 + 第二下湿挤
     noiseHit(t,0.13,'lowpass',1700,240,1.1,0.38*k,0.003); // 咕叽 gain 0.38 让位咔嚓
     noiseHit(t+0.005,0.06,'bandpass',rand(550,900),rand(300,450),2.2,0.27*k);
@@ -211,7 +239,7 @@ function createToyFeedback(fingers, onMute) {
     if(gestureAcc>0.16&&t-gestureSndT>70){
       const k=clamp(0.25+d*0.75+v*0.25,0.2,1.4);
       if(stageWrecked||stageDamage>0.18){ if(d>0.55)sSquish(Math.min(1,k)); } // 碎壳沙沙由主程序按揉速触发，这里只垫软芯闷声
-      else if(d>0.45)sCrack(k);else sCrinkle(k*0.8);
+      else if(d>0.45)sCrack(k);else sCrinkle(0.35+d*0.9); // 隔袋捏：浅压先沙沙，越深越密
       if(d>0.65&&stageDamage<=0.18)sSquish(Math.min(1,k));
       gestureAcc=0;gestureSndT=t;
     }
@@ -261,7 +289,7 @@ function createToyFeedback(fingers, onMute) {
   });
 
   return {
-    unlock: audio, pick: sPick, gesturePress, canVibrate, isIOS, snap: sSnap, crush: sCrush, splash: sSplash, squish: sSquish, crinkle: sCrinkle,
+    unlock: audio, pick: sPick, gesturePress, canVibrate, isIOS, snap: sSnap, crush: sCrush, splash: sSplash, squish: sSquish, crinkle: sCrinkle, bagTension: sBagTension, bagRelease: sBagRelease,
     knock: sKnock, rub: sRub, setPan(x){panX=clamp(x||0,-1,1);}, setRubPad, setStage(d,w){stageDamage=d||0;stageWrecked=!!w;},
     vibrate: haptic, flush: flushEvents,
     touchEnded() { lastTouch = performance.now(); },

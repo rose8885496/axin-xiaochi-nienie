@@ -130,7 +130,7 @@ function createDebris(THREE) {
     items.push({ on: false, settled: false });
     mesh.setMatrixAt(k, zeroM); mesh.setColorAt(k, colA.set('#ffffff'));
   }
-  let next = 0, seq = 0, floorZ = 0, domeH = 0.3, domeR = 1.0;
+  let next = 0, seq = 0, floorZ = 0, domeH = 0.3, domeR = 1.0, bagBounds = null; // 六款全有袋：碎片只在袋内飞淌
   const GRAV = 7.2; // 往桌面落的重力（世界单位/秒²），比真重力慢一点，飞得看得清
 
   function landZ(x, y, th) {
@@ -154,6 +154,7 @@ function createDebris(THREE) {
       if (typeof cfg.floorZ === 'number') floorZ = cfg.floorZ;
       if (typeof cfg.domeH === 'number') domeH = cfg.domeH;
       if (typeof cfg.domeR === 'number' && cfg.domeR > 0) domeR = cfg.domeR;
+      bagBounds = cfg.bounds || null;
     },
     // 从 (x,y,z) 弹出一批碎片：colors=[壳色1,壳色2]，juiceColor 可选（爆浆时混几片汁色）。
     spawnBurst(o) {
@@ -226,12 +227,17 @@ function createDebris(THREE) {
         }
         it.v.z -= GRAV * step;
         it.p.addScaledVector(it.v, step);
-        const rr = Math.hypot(it.p.x, it.p.y);
-        if (rr > 2.35) { // 别飞出画面/盘子
-          const nx = it.p.x / rr, ny = it.p.y / rr;
-          it.p.x = nx * 2.35; it.p.y = ny * 2.35;
-          const vn = it.v.x * nx + it.v.y * ny;
-          if (vn > 0) { it.v.x -= 1.4 * vn * nx; it.v.y -= 1.4 * vn * ny; }
+        if (bagBounds && typeof bagContainPoint === 'function') {
+          // 袋内围堵：撞热封边/袋面反弹衰减，不穿袋（ceil 是袋面高度）
+          bagContainPoint(it.p, it.v, bagBounds, it.s * 0.6);
+        } else {
+          const rr = Math.hypot(it.p.x, it.p.y);
+          if (rr > 2.35) { // 别飞出画面/盘子
+            const nx = it.p.x / rr, ny = it.p.y / rr;
+            it.p.x = nx * 2.35; it.p.y = ny * 2.35;
+            const vn = it.v.x * nx + it.v.y * ny;
+            if (vn > 0) { it.v.x -= 1.4 * vn * nx; it.v.y -= 1.4 * vn * ny; }
+          }
         }
         const lz = landZ(it.p.x, it.p.y, it.th);
         if (it.p.z <= lz && it.v.z < 0) {

@@ -110,6 +110,7 @@ function startSqueezeGame(THREE, RoomEnvironment) {
     g.globalAlpha = 1; stockTex.needsUpdate = true;
   }
   const prevFingerPos = new Map(); // id -> {x,y,p}，算揉搓速度/敲壳新触点用
+  let bagCrk = 0, bagCrkT = 0, bagTensionT = 0;
   window.__crushState = () => ({toy: toyId, damage: tracker.damage, wrecked: tracker.wrecked,
     stage: tracker.stage, wreckedCount, combo: comboTracker.combo,
     debris: debris.activeCount, settled: debris.settledCount});
@@ -174,7 +175,8 @@ function startSqueezeGame(THREE, RoomEnvironment) {
     debris.attach(model.scene);
     model.scene.add(stockPlane);
     drawStock(toy.chip || ['#E8D9BE', '#D9C7A3']);
-    debris.configure({floorZ: model.floorZ ?? 0, domeH: toy.crush?.domeH ?? 0.3, domeR: toy.crush?.domeR ?? 1.0});
+    debris.configure({floorZ: model.floorZ ?? 0, domeH: toy.crush?.domeH ?? 0.3, domeR: toy.crush?.domeR ?? 1.0,
+      bounds: model.bagBounds || null}); // 六款全有袋：碎片/爆珠只在袋内飞淌
     tracker.setMul(toy.crush?.mul ?? 1);
     toySelect.value = toyId;
     $('#app').dataset.toy = toyId;
@@ -244,6 +246,7 @@ function startSqueezeGame(THREE, RoomEnvironment) {
       seen.add(id);
       const prev = prevFingerPos.get(id);
       if (!prev) {
+        if (model !== soft) bagCrk += 0.2; // 手指/手势一落袋面就沙沙
         if (!tracker.wrecked && tracker.damage < 0.85) events.knock = Math.max(events.knock, 0.75);
         if (!f.virt) tapTimes.push(now); // 手指快速连点模拟抓爆
       } else if (typeof f.sqx === 'number') {
@@ -254,7 +257,29 @@ function startSqueezeGame(THREE, RoomEnvironment) {
       }
       prevFingerPos.set(id, {x: f.sqx || 0, y: f.sqy || 0, p: f.p || 0});
     }
-    for (const id of prevFingerPos.keys()) if (!seen.has(id)) prevFingerPos.delete(id);
+    for (const id of prevFingerPos.keys()) if (!seen.has(id)) {
+      const prev = prevFingerPos.get(id);
+      if (model !== soft && prev.p > 0.3)
+        feedback.bagRelease(Math.min(1.1, 0.35 + prev.p * 0.7), Math.max(-0.85, Math.min(0.85, prev.x / 1.3)));
+      prevFingerPos.delete(id);
+    }
+    if (model !== soft) {
+      // 隔袋捏藕片/茶叶蛋：手指/手势一动沙沙，捏深越密；拉丝/外拉时袋子绷紧
+      let depth = 0, pan = 0;
+      for (const f of fingers.values()) {
+        depth = Math.max(depth, f.p || 0);
+        if (typeof f.sqx === 'number') pan = Math.max(-0.85, Math.min(0.85, f.sqx / 1.3));
+      }
+      if (rub > 0 || depth > 0.05) bagCrk += dt * (1.2 + depth * 3.2) + rub * dt * 2.5;
+      const interval = 95 - 57 * Math.min(1, depth);
+      if (bagCrk > 0.16 && now - bagCrkT > interval && depth > 0.03) {
+        feedback.crinkle(Math.min(1.15, 0.32 + depth * 0.65), pan); bagCrk = 0; bagCrkT = now;
+      }
+      const stretching = model.stretching || gestures.gripState().stretch > 0.08;
+      if ((stretching || depth > 0.82) && now - bagTensionT > 460) {
+        feedback.bagTension(0.5 + depth * 0.5, pan); bagTensionT = now;
+      }
+    }
     if (rub > 0) { events.rub = Math.max(events.rub, rub); events.rubSpeed = rubSpeed; }
     let redraw = model === soft ? soft.advance(dt) : model.advance(dt, [...fingers.values()]);
     // 碎片物理每帧推进（本体静止时碎片还要飞/落/躺平）
@@ -298,6 +323,7 @@ function startSqueezeGame(THREE, RoomEnvironment) {
       feedback.setPan(Math.max(-1, Math.min(1, at.x / 1.5)));
       result = tracker.addBurst(0.34 * burstMul);
       punch = 1; // 推镜 x1.08 + 震屏
+      feedback.bagTension(1.05, Math.max(-0.85, Math.min(0.85, at.x / 1.5))); // 抓爆先听见袋子绷紧
       feedback.snap(burstMul > 1 ? 3 : 2); feedback.crush(1.4);
       if (juiceColor) feedback.splash(1.1 * burstMul);
       feedback.vibrate('burst');
