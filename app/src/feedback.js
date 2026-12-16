@@ -82,15 +82,17 @@ function createToyFeedback(fingers, onMute) {
     noiseHit(t,rand(0.05,0.09),'bandpass',rand(2800,4200),0,0.6,0.035*k,0.01);}
   // Per-snack signature sounds: each profile has a different transient envelope and frequency character.
   function sChickenCrunch(k){
-    if(!okA())return;const t=actx.currentTime+0.001;
-    // brittle fried crust: sharp crack, dense flakes, then a short dry low crunch
-    noiseHit(t,0.012,'highpass',6200*toySound.pitch,0,0.8,0.72*k,0.0007);
-    noiseHit(t+0.003,0.038,'bandpass',2800*toySound.pitch,900,1.5,0.58*k,0.001);
-    for(let i=0;i<13;i++){
-      const at=t+0.006+i*rand(0.003,0.009);
-      noiseHit(at,rand(0.003,0.011),'highpass',rand(3600,8500)*toySound.pitch,0,0.8,rand(0.16,0.34)*k,0.0005);
+    if(!okA())return;k=clamp(k,0.18,1.5)*toySound.crunch;const t=actx.currentTime+0.001;
+    // 脆皮：先有清晰断裂，再是连续细碎的酥壳声，最后落下一层低频干脆闷响。
+    noiseHit(t,0.014,'highpass',6800*toySound.pitch,0,0.8,0.62*k,0.0006);
+    noiseHit(t+0.002,0.052,'bandpass',2450*toySound.pitch,760,1.25,0.48*k,0.001);
+    noiseHit(t+0.004,0.085,'lowpass',430,105,0.75,0.34*k,0.003);
+    for(let i=0;i<18;i++){
+      const at=t+0.005+i*rand(0.003,0.008);
+      noiseHit(at,rand(0.004,0.014),'highpass',rand(3200,8200)*toySound.pitch,0,0.8,rand(0.10,0.24)*k,0.0005);
     }
-    noiseHit(t+0.004,0.075,'lowpass',520,130,0.8,0.28*k,0.003);
+    // 轻微油润的内芯挤压声，避免只有尖锐的“咔嚓”。
+    noiseHit(t+0.012,0.095,'lowpass',rand(300,430),120,0.8,0.10*k,0.012);
   }
   function sStickyMochi(k){
     if(!okA())return;const t=actx.currentTime+0.002;
