@@ -982,13 +982,13 @@ const sfx = (() => {
     const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = b;
     try { src.playbackRate.setValueAtTime(r, t); if (glide !== 1) src.playbackRate.linearRampToValueAtTime(r * glide, t + d / r); } catch (e) { try { src.playbackRate.value = r; } catch (e2) {} }      // glide < 1：这一下的音高往下滑
     g.gain.setValueAtTime(v, t); g.gain.setValueAtTime(v, t + d / r * 0.7); g.gain.linearRampToValueAtTime(0.0001, t + d / r);
-    src.connect(g).connect(out || ctx.destination); src.start(t, sg[0], d + 0.02);
+    src.connect(g).connect(out || (typeof outBus === 'function' ? outBus() : ctx.destination)); src.start(t, sg[0], d + 0.02);
     return true;
   }
   let waxOut = null, fizzOut = null, lastOpen = 0;
   function thick() {                  // 蜡壳的出口：削掉一些最尖的高频，再把低处垫厚一点
     if (!waxOut) { waxOut = ctx.createBiquadFilter(); waxOut.type = 'lowpass'; waxOut.frequency.value = 5200; waxOut.Q.value = 0.5;
-      const sh = ctx.createBiquadFilter(); sh.type = 'lowshelf'; sh.frequency.value = 420; sh.gain.value = 7; waxOut.connect(sh).connect(ctx.destination); }
+      const sh = ctx.createBiquadFilter(); sh.type = 'lowshelf'; sh.frequency.value = 420; sh.gain.value = 7; waxOut.connect(sh).connect(outBus ? outBus() : ctx.destination); }
     return waxOut;
   }
   function blip(f0, f1, vol, dur) {
@@ -1002,7 +1002,7 @@ const sfx = (() => {
   // 一个气泡 = 一小段很快衰减、音高略微上滑的纯音；几十毫秒里密集地响一串，听起来就是湿、黏、咕叽
   let wet = null, bubbles = 0, quietUntil = 0, cracks = 0, pressAt = 0;
   // ── 阿信版声音层：敲壳哒哒 → 咔嚓裂 → 沙沙揉碎壳 → 闷底垫厚，全部合成、跟形变走 ──
-  let bus = null, lastVib = 0, panX = 0, profile = 'sugar';
+  let bus = null, lastVib = 0, panX = 0, profile = 'sugar'; var outBus = null;
   // 每款的材质音色：freq=敲壳/脆响的亮度，deep=闷底重量，sand=沙沙密度，juicy=爆浆咕叽
   const PROFILES = {
     sugar:  { freq: 1.15, deep: 0.8,  sand: 1.2, juicy: 0 },    // 冰糖壳：亮、碎得快
@@ -1014,6 +1014,7 @@ const sfx = (() => {
     bag:    { freq: 1.05, deep: 0.7,  sand: 0.7, juicy: 0.3 },  // 袋装：先沙沙
   };
   const prof = () => PROFILES[profile] || PROFILES.sugar;
+  outBus = out;
   function out() {
     if (!bus) {
       const comp = ctx.createDynamicsCompressor();
@@ -1052,11 +1053,15 @@ const sfx = (() => {
     } else g.connect(out());
     src.start(t, Math.random() * 1.4); src.stop(t + dur + 0.05);
   }
-  function knockLayer() {           // 手指落上去先敲壳：哒、哒两下，带一点闷响，亮度随材质
+  function knockLayer() {           // 手指落上去先敲壳：哒、哒两下，亮度随材质，每次略有不同
     const P = prof();
     noiseHit(0.045, 'bandpass', (2500 + Math.random() * 700) * P.freq, 3.5, 0.25);
-    noiseHit(0.04, 'bandpass', (1750 + Math.random() * 500) * P.freq, 3, 0.12, 0.055);
+    if (Math.random() < 0.85) noiseHit(0.04, 'bandpass', (1750 + Math.random() * 500) * P.freq, 3, 0.12, rnd(0.04, 0.075));
     noiseHit(0.1, 'lowpass', 380, 0.8, 0.15 * P.deep);
+    if (profile === 'bag') axinCrinkle(1.1);
+    else if (profile === 'thick' || profile === 'juicy') axinSquish(0.55);
+    else if (profile === 'bread') axinCrinkle(0.55);
+    else if (profile === 'bead') { axinTick(0.9); setTimeout(() => axinTick(0.7), 45); }
   }
   function rustleLayer() {          // 塑料袋：高频沙沙，先压空气那一下
     noiseHit(0.22, 'highpass', 3300, 0.7, 0.10, 0, 5400);
@@ -1085,6 +1090,47 @@ const sfx = (() => {
     let tt = 0.006;
     for (let i = 0; i < 9; i++) { noiseHit(rnd(0.004, 0.014), 'bandpass', rnd(2400, 7200) * PITCH, 1.1, rnd(0.12, 0.32) * k, tt); tt += rnd(0.005, 0.018); }
     noiseHit(0.09, 'lowpass', 380, 0.8, 0.25 * k, 0, 180);
+  }
+  function toneHit(dur, f0, f1, gain, delay = 0) {
+    if (!on || !ctx) return;
+    const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(out());
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function axinTick(k = 1) { noiseHit(rnd(0.003, 0.009), 'bandpass', rnd(3200, 7800) * PITCH, 1, rnd(0.05, 0.13) * k); }
+  function axinLand(k) {
+    noiseHit(0.012, 'bandpass', rnd(2600, 4200) * PITCH, 1.3, 0.22 * k);
+    noiseHit(0.03, 'lowpass', 900, 0.8, 0.12 * k);
+  }
+  function axinSquish(k) {          // 黏土/蛋黄被压的闷声
+    noiseHit(rnd(0.1, 0.16), 'lowpass', rnd(450, 620), 0.8, 0.32 * k, 0, 190);
+    toneHit(0.09, rnd(120, 145), 75, 0.12 * k);
+  }
+  function axinCrinkle(k) {         // 塑料袋：一串细咔哒 + 嘶嘶
+    const n = 4 + (Math.random() * 6 | 0); let tt = 0;
+    for (let i = 0; i < n; i++) { noiseHit(rnd(0.002, 0.007), 'highpass', rnd(2500, 6500), 0.7, rnd(0.025, 0.07) * k, tt); tt += rnd(0.004, 0.025); }
+    noiseHit(rnd(0.05, 0.09), 'bandpass', rnd(2800, 4200), 0.6, 0.035 * k, 0.01);
+  }
+  function axinSplash(k) {          // 爆浆：湿噗滋 + 小气泡
+    noiseHit(0.11, 'lowpass', 1600, 1.1, 0.42 * k, 0, 260);
+    noiseHit(0.05, 'bandpass', rnd(600, 900), 2.2, 0.25 * k, 0.005);
+    const n = 2 + (Math.random() * 4 | 0);
+    for (let i = 0; i < n; i++) toneHit(rnd(0.02, 0.045), rnd(260, 480), rnd(700, 1400), 0.05 * k, rnd(0.01, 0.12));
+  }
+  function materialLayer(snapped) { // 每种材质碎开时多一层自己的声音，每次随机挑变体
+    const v = Math.random();
+    if (profile === 'choco') { toneHit(0.14, rnd(160, 200), 82, 0.16); if (v < 0.6) axinTick(0.8); }
+    else if (profile === 'sugar') { for (let i = 0; i < 3; i++) axinTick(1.15); if (v < 0.5) toneHit(0.1, rnd(2100, 2900), rnd(1300, 1700), 0.028); }
+    else if (profile === 'bread') { axinCrinkle(0.8); noiseHit(0.14, 'bandpass', rnd(900, 1300), 1, 0.1, 0, 600); }
+    else if (profile === 'bead') { let tt = 0; for (let i = 0; i < 5; i++) { noiseHit(0.012, 'bandpass', rnd(2400, 4200), 2.4, rnd(0.06, 0.14), tt); tt += rnd(0.012, 0.04); } }
+    else if (profile === 'bag') { axinCrinkle(1.25); if (snapped) axinSplash(0.55); }
+    else if (profile === 'thick') { axinSquish(1); if (snapped) axinSplash(0.9); }
+    else if (profile === 'juicy') { axinSplash(snapped ? 1.05 : 0.55); }
   }
   function deepLayer(snapped) {     // 闷底：裂开那一下的重量感，太脆会假，靠它压住
     noiseHit(snapped ? 0.26 : 0.14, 'lowpass', snapped ? 320 : 460, 0.7, (snapped ? 0.48 : 0.24) * prof().deep, 0, 125);
@@ -1144,6 +1190,8 @@ const sfx = (() => {
       }
       if (act > 0.12 && Math.random() < act * dt * 6)   // 揉着揉着偶尔再裂一小下
         noiseHit(0.035, 'bandpass', (2200 + Math.random() * 1600) * P.freq, 4, 0.09);
+      if (act > 0.05 && Math.random() < act * dt * 14) axinTick(0.75);
+      if (profile === 'bag' && act > 0.04 && Math.random() < act * dt * 5) axinCrinkle(0.8);
     },
     settle() {                        // 松手后碎渣落定：几下越来越轻的小 tick
       if (!on || !ctx) return;
@@ -1151,6 +1199,7 @@ const sfx = (() => {
         noiseHit(0.025, 'bandpass', (1500 + Math.random() * 1400) * prof().freq, 4,
                  0.055 * (1 - i * 0.22), 0.05 + i * (0.07 + Math.random() * 0.08));
       noiseHit(0.16, 'highpass', 3600, 0.7, 0.035, 0.02, 5200);
+      axinLand(0.8); if (profile === 'bag') axinCrinkle(0.7);
     },
     set pan(v) { panX = v; },
     set profile(v) { profile = v; },
@@ -1163,7 +1212,9 @@ const sfx = (() => {
     crack(count, snapped) {             // 蜡壳开裂：几下很短的高频“咔”，掉壳时更响一点
       if (!on || !ctx) return;
       if (window.axinFeedback) window.axinFeedback(snapped ? 'snap' : 'crack');
-      if (snapped) { axinSnap(2); axinCrush(1.3); } else axinCrack(Math.min(1.4, 0.55 + count * 0.22));
+      if (snapped) { axinSnap(1 + (Math.random() * 3 | 0)); axinCrush(rnd(1.05, 1.55)); }
+      else axinCrack(Math.min(1.4, 0.55 + count * 0.22) * rnd(0.85, 1.15));
+      materialLayer(snapped);
       if (snapped || count >= 3) { deepLayer(snapped); if (prof().juicy && snapped) squelch(true, 0.55 * prof().juicy, 0.02); }
       if (kit === 'soap' && bufs.soap) {                // 肥皂：一粒粒碎开的碎响，很短、很密（粉珠 / 蓝珠 / 积木用的是下面原来合成的声音）
         const t = ctx.currentTime; if (t - lastGrain < 0.03) return; lastGrain = t;
