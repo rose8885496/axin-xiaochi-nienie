@@ -10,7 +10,9 @@ function startSqueezeGame(THREE, RoomEnvironment) {
 
   let renderer;
   try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});}
-  catch(e){const f=$('#fail');f.textContent='这个浏览器没打开 3D（WebGL）。换个浏览器，或者在系统设置里打开硬件加速再试。';f.hidden=false;throw e;}
+  catch(e){window.__cuipiFailed=true;const f=$('#fail');f.textContent='这个浏览器没打开 3D（WebGL），原六款捏不了。换个浏览器，或者在系统设置里打开硬件加速再试；下面的解压专区还能玩。';f.hidden=false;throw e;}
+  // 云浏览器/无图形加速时上下文可能中途被回收：画面停住但选款还活着，明确告诉用户刷新，别装作没事。
+  canvas.addEventListener('webglcontextlost',()=>{const f=$('#fail');f.textContent='3D 画面中断了（图形加速被回收）。刷新页面再试；下面的解压专区还能玩。';f.hidden=false;});
   const dpr=Math.min(window.devicePixelRatio||1,matchMedia('(pointer: coarse)').matches?1.5:2); // iPad 降像素比防主线程卡死
   renderer.setPixelRatio(dpr);
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
@@ -137,11 +139,7 @@ function startSqueezeGame(THREE, RoomEnvironment) {
     gestures.draw();
   }
   window.__cuipiReady = true;
-  setTimeout(() => {
-    if (!osmanthusTable) {
-      osmanthusTable = new OsmanthusTable(THREE, $('#ov'), feedback.output, k => feedback.vibrate('crack', k));
-      if (toyId !== 'osmanthus') osmanthusTable.setVisible(false);
-    }
-  }, 3500);
+  $('#fail').hidden = true; // 慢载入横幅在真正启动后收掉，不再假报失败
+  // 不预载酒酿圆子：第二个 WebGL2 上下文+GLB 常驻会压垮 iPhone，选到圆子时才懒建（selectToy 里 ??=）。
   requestAnimationFrame(frame);
 }
