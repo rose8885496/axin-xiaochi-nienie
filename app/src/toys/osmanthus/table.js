@@ -11,17 +11,9 @@ class OsmanthusTable {
     this.frame.className='osmanthus-layer';
     this.frame.title='酒酿圆子试捏';this.frame.tabIndex=-1;this.frame.setAttribute('aria-hidden','true');
     this.frame.src='previews/osmanthus.html?embed=1';
-    // 载入提示 + 碗装语境 + 枸杞点缀（模型本身是袋装，靠碗沿和枸杞拉成一碗酒酿圆子）
+    // 载入提示（模型本身是袋装，不再叠加碗沿/枸杞装饰）
     this.loading=document.createElement('div');
     this.loading.className='osmanthus-loading';this.loading.textContent='酒酿圆子正在载入…';
-    this.bowl=document.createElement('div');this.bowl.className='osmanthus-bowl';
-    this.gojis=[];
-    const gojiPos=[[30,58,26],[38,66,20],[64,62,24],[70,52,18],[46,72,22],[56,44,16],[24,46,17],[76,66,19]];
-    for(const [x,y,r] of gojiPos){
-      const g=document.createElement('div');g.className='osmanthus-goji';
-      g.style.left=x+'%';g.style.top=y+'%';g.style.width=r+'px';g.style.height=(r*0.62)+'px';
-      this.gojis.push(g);
-    }
     this.loadTimer=setTimeout(()=>{
       if(!this.ready)this.loading.textContent='载入有点慢，网络好一点再切回来试试';
     },12000);
@@ -48,7 +40,7 @@ class OsmanthusTable {
     };
     window.addEventListener('message',this.message);
     overlay.before(this.frame);
-    overlay.after(this.bowl,...this.gojis,this.loading);
+    overlay.after(this.loading);
   }
   post(data){this.frame.contentWindow?.postMessage({osmanthus:true,...data},this.origin);}
   fit(camera){
@@ -95,11 +87,9 @@ class OsmanthusTable {
   }
   setVisible(on){
     this.frame.style.display=on?'':'none';
-    this.bowl.style.display=on?'':'none';
-    for(const g of this.gojis)g.style.display=on?'':'none';
     this.loading.style.display=on&&!this.ready?'':'none';
     if(!on)this.audio?.stop(true);
   }
   dispose(){this.audio?.stop(true);clearTimeout(this.loadTimer);window.removeEventListener('message',this.message);
-    this.frame.remove();this.bowl.remove();this.loading.remove();for(const g of this.gojis)g.remove();}
+    this.frame.remove();this.loading.remove();}
 }
