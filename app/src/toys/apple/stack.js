@@ -142,6 +142,10 @@ class AppleStack {
     light.shadow.bias = -0.00035; light.shadow.normalBias = 0.003;
     this.scene.add(light, light.target);
     this.floor = appleStudioFloor(THREE, this.kit); this.scene.add(this.floor);
+    // 塑料袋：整叠藕片装袋，热封边在藕片外一圈；拉丝时袋面一起拉长绷紧
+    this.bag = createBagOverlay(THREE, {x:1.30, y0:-1.28, y1:1.28, floor:0,
+      label:'拉丝藕片', zip:true, airGap:0.055, dentDepth:0.04});
+    this.scene.add(this.bag.group);
     this.target = new THREE.Vector3();
     this.framingCount = 1;
   }
@@ -161,6 +165,9 @@ class AppleStack {
   }
 
   // 桌面和背景同一个颜色（桌面上的阴影、纹理都是在这个颜色上加深的）
+  get floorZ() { return 0; } // 碎片落地平面（桌面）
+  get bagBounds() { return {...this.bag.bounds, ceil:0.95}; } // 碎片不出袋
+
   setGround(color) {
     this.scene.background.set(color); this.floor.material.uniforms.ground.value.set(color);
     this.redraw = true;
@@ -168,6 +175,7 @@ class AppleStack {
 
   clear() {
     this.endStretch(this.stretchSource);
+    this.bag?.reset();
     this.redraw = true;
     for (const b of this.layers) { this.scene.remove(b.model.group); b.model.dispose(); }
     this.layers.length = 0; this.accumulator = 0;
@@ -337,7 +345,7 @@ class AppleStack {
     }
     for (const f of fingers) {
       if(f.pullGrip)continue;
-      let i = this.layers.indexOf(f.tableBody), pressure = f.p, spread = 1;
+      let i = this.layers.indexOf(f.tableBody), pressure = bagPressCurve(f.p), spread = 1; // 两段阻力：先压空气后压藕片
       while (i >= 0 && pressure > 0.008) {
         const b = this.layers[i], [x, y] = this.local(b, f.sqx, f.sqy);
         if ((x / this.kit.width) ** 2 + (y / this.kit.depth) ** 2 > 1.09) break;
@@ -475,6 +483,18 @@ class AppleStack {
       }
     }
     this.updateFloor();
+    // 袋面：贴合顶片表面；双手外拉时按拉开量拉长绷紧（拉丝保留，袋不破）
+    let stretch = 0;
+    if (this.pull?.active && this.pull.left && this.pull.right) {
+      const span = Math.hypot(this.pull.right.x - this.pull.left.x, this.pull.right.y - this.pull.left.y);
+      const base = Math.hypot(this.pull.R.x - this.pull.L.x, this.pull.R.y - this.pull.L.y) || 1;
+      stretch = Math.max(0, Math.min(1, (span / base - 1) / 0.85));
+    }
+    const bagActive = this.bag.update(dt, fingers, (x, y) => {
+      const b = this.topAt(x, y);
+      return b ? Math.max(0, this.surfaceZ(x, y)) + 0.015 : 0;
+    }, stretch);
+    if (bagActive) this.redraw = true;
     const draw = this.redraw; this.redraw = false; return draw;
   }
 
