@@ -4,22 +4,57 @@
 // 内部 id 沿用原版（tomato/chocolate/apple/egg/seal/osmanthus），只换外观与文案。
 
 function snackShape(kind) {
+  // Each snack gets a distinct silhouette. Texture is only surface detail.
   return (x,y,z) => {
-    const r=Math.hypot(x,y), a=Math.atan2(y,x);
-    let sx=1,sy=1,zz=z;
-    if(kind==='dumpling'){sx=1.08;sy=.94;zz=z*.72+.10*Math.cos(a*8)*Math.pow(Math.max(0,z),2);}
-    if(kind==='pineapple'){sx=1.04;sy=.94;zz=z*.78;}
-    if(kind==='yolk'){sx=.88;sy=.88;zz=z*.82;}
-    if(kind==='mochi'){sx=.96;sy=.96;zz=z*.82;}
-    if(kind==='chicken'){sx=.92+.12*Math.abs(z);sy=.88;zz=z*.85;}
-    if(kind==='milk'){sx=.88;sy=.88;zz=z*.58+.05*Math.cos(a*4);}
-    if(kind==='peach'){const l=1+.055*Math.cos(a*2);sx=.94*l;sy=.90*l;zz=z*.9-.06*Math.exp(-((x+.12)**2+(y-.12)**2)*12);}
-    if(kind==='jelly'){sx=.92;sy=.92;zz=z*.58;const rim=Math.max(0,1-r*r);sx*=1+.07*rim;sy*=1+.07*rim;}
-    if(kind==='croissant'){sx=1.20;sy=.72;zz=z*.68+.08*Math.cos(x*5);}
-    if(kind==='burger'){sx=1.12;sy=.92;zz=z*.68+.06*Math.sin(a*3);}
-    if(kind==='donut'){sx=1.08;sy=1.08;zz=z*.50-.30*Math.exp(-r*r*18);}
-    if(kind==='mango'){sx=1.06;sy=.86;zz=z*.52;}
-    return [x*sx,y*sy,zz];
+    const r=Math.hypot(x,y), a=Math.atan2(y,x), edge=Math.sqrt(Math.max(0,1-z*z));
+    let X=x,Y=y,Z=z;
+    if(kind==='dumpling'){
+      X=x*1.30; Y=y*0.78+0.20*(1-x*x);
+      Z=z*0.34+0.20*Math.pow(Math.abs(x),2.2)+0.055*Math.cos(a*12)*edge;
+    } else if(kind==='pineapple'){
+      const q=0.88+0.22*Math.max(0,z)-0.10*Math.max(0,-z);
+      X=x*1.12*q; Y=y*1.02*q; Z=z*0.48+0.10*Math.max(0,1-r)*Math.max(0,z+0.1);
+    } else if(kind==='yolk'){
+      X=x*0.94; Y=y*0.94; Z=z*0.78-0.10*Math.exp(-r*r*22)*Math.max(0,z);
+    } else if(kind==='mochi'){
+      const p=0.72;
+      X=Math.sign(x)*Math.pow(Math.abs(x),p)*0.92;
+      Y=Math.sign(y)*Math.pow(Math.abs(y),p)*0.92;
+      Z=Math.sign(z)*Math.pow(Math.abs(z),0.82)*0.70;
+      const q=1-0.10*Math.max(0,z); X*=q; Y*=q;
+    } else if(kind==='chicken'){
+      // Irregular drumstick: large meaty thigh, narrow neck and two small bone knobs.
+      const thigh=Math.exp(-((x+0.28)*(x+0.28)+(y*0.85)*(y*0.85)+(z-0.05)*(z-0.05))*5.5);
+      const neck=Math.exp(-((x-0.48)*(x-0.48)+y*y+(z+0.02)*(z+0.02))*12);
+      const bone=Math.exp(-((x-0.83)*(x-0.83)+y*y+(z-0.02)*(z-0.02))*24);
+      X=x*0.90+0.18*thigh-0.12*neck;
+      Y=y*(0.82+0.18*thigh)+0.04*Math.sin(x*4);
+      Z=z*0.82+0.12*thigh-0.05*neck+0.07*bone;
+    } else if(kind==='milk'){
+      const p=0.48;
+      X=Math.sign(x)*Math.pow(Math.abs(x),p)*0.88;
+      Y=Math.sign(y)*Math.pow(Math.abs(y),p)*0.66;
+      Z=Math.sign(z)*Math.pow(Math.abs(z),p)*0.52;
+    } else if(kind==='peach'){
+      const q=1+0.13*Math.max(0,z)-0.10*Math.max(0,-z);
+      X=x*0.98*q; Y=y*0.94*q;
+      Z=z*0.78-0.10*Math.exp(-x*x*42)*Math.max(0,z)+0.06*Math.max(0,-z);
+    } else if(kind==='jelly'){
+      const rim=Math.exp(-Math.pow((z+0.58)/0.16,2)),q=0.88+0.16*rim-0.08*Math.max(0,z);
+      X=x*q; Y=y*q; Z=z*0.58;
+    } else if(kind==='croissant'){
+      X=x*1.22; Y=y*0.58+0.30*(1-x*x);
+      Z=z*0.48+0.30*Math.pow(Math.abs(x),1.7);
+    } else if(kind==='burger'){
+      const layer=Math.exp(-Math.pow((z-0.02)/0.16,2)),q=0.90+0.17*layer+0.10*Math.max(0,z);
+      X=x*1.12*q; Y=y*0.98*q; Z=z*0.58+0.035*Math.cos(a*18)*edge;
+    } else if(kind==='donut'){
+      // Closed sphere topology cannot create a true through-hole; make the ring depression obvious.
+      const q=0.40+0.60*r; X=x*1.08*q; Y=y*1.08*q; Z=z*0.30-0.48*Math.exp(-r*r*20);
+    } else if(kind==='mango'){
+      const q=0.76+0.30*(x+1)/2; X=x*1.12; Y=y*0.84*q; Z=z*0.56+0.13*x+0.06*Math.sin(x*Math.PI);
+    }
+    return [X,Y,Z];
   };
 }
 function drawSnack(kind, base, accent, detail) {
