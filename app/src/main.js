@@ -9,8 +9,31 @@ function startSqueezeGame(THREE, RoomEnvironment) {
   }
 
   let renderer;
-  try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});}
-  catch(e){window.__cuipiFailed=true;const f=$('#fail');f.textContent='这个浏览器没打开 3D（WebGL），原六款捏不了。换个浏览器，或者在系统设置里打开硬件加速再试。';f.hidden=false;throw e;}
+  // 真创建上下文并逐级降参数重试：Safari 对 powerPreference:'high-performance' 有已知性能/兼容问题，
+  // 不再传；抗锯齿失败再关抗锯齿。真因写进横幅，不再统一甩锅「没打开 WebGL」。
+  const ctxErrors=[];
+  canvas.addEventListener('webglcontextcreationerror',e=>{if(e.statusMessage)ctxErrors.push(e.statusMessage);});
+  function makeContext(){
+    const tries=[
+      {antialias:true,alpha:false,depth:true,stencil:false,failIfMajorPerformanceCaveat:false},
+      {antialias:false,alpha:false,depth:true,stencil:false,failIfMajorPerformanceCaveat:false},
+      {antialias:false,failIfMajorPerformanceCaveat:false},
+      undefined
+    ];
+    for(const attrs of tries){
+      try{const gl=canvas.getContext('webgl2',attrs);if(gl)return gl;}catch(e){ctxErrors.push(String(e&&e.message||e));}
+    }
+    return null;
+  }
+  try{
+    const gl=makeContext();
+    if(!gl)throw new Error('webgl2 context null'+(ctxErrors.length?'（'+ctxErrors.join('；')+'）':''));
+    renderer=new THREE.WebGLRenderer({canvas,context:gl,antialias:true});
+  }catch(e){
+    window.__cuipiFailed=true;const f=$('#fail');
+    f.textContent='3D 没启动起来：这个浏览器这次没给到 WebGL2 画面。可以关掉其他标签页后刷新再试；如果还不行，把这行字截图发我。（上下文创建失败：'+(e&&e.message?e.message:e)+'）';
+    f.hidden=false;throw e;
+  }
   // 云浏览器/无图形加速时上下文可能中途被回收：画面停住但选款还活着，明确告诉用户刷新，别装作没事。
   canvas.addEventListener('webglcontextlost',()=>{const f=$('#fail');f.textContent='3D 画面中断了（图形加速被回收）。刷新页面再试。';f.hidden=false;});
   const dpr=Math.min(window.devicePixelRatio||1,matchMedia('(pointer: coarse)').matches?1.5:2); // iPad 降像素比防主线程卡死
