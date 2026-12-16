@@ -755,50 +755,23 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
   // 膜在这儿往哪边低（往低处流用）
   function bagSlope(x,y,out){const e=0.04;out.x=(bagH(bagF,x+e,y)-bagH(bagF,x-e,y))/(2*e);out.y=(bagH(bagF,x,y+e)-bagH(bagF,x,y-e))/(2*e);return out;}
   const slp={x:0,y:0}, dropCenter=new THREE.Vector3();
-  // 压破：这一圈的脆皮一下子全裂开，正中间的几片压碎，汁往四周爆出来
-  function breakCrustAt(x,y,frontOnly=false){
+  // 软捏反馈：不做爆炸喷射，只在受压处出现细小裂纹、少量渗汁和贴袋湿痕。
+  function bigBurst(x,y){
+    let z=tableZ;
+    for(let i=0;i<vertexCount;i++){const dx=points[3*i]-x,dy=points[3*i+1]-y;if(dx*dx+dy*dy<0.04&&points[3*i+2]>z)z=points[3*i+2];}
+    // 只让受力点附近的脆皮松裂，不整圈炸开或把中心整块炸碎。
     for(const j of joints){
       if(j.cracked||pieces[j.a].crushed||pieces[j.b].crushed)continue;
       const s=j.anchor*3;
-      if((!frontOnly||restNormals[s+2]>-0.35)&&(points[s]-x)**2+(points[s+1]-y)**2<0.36)crackJoint(j);
+      if((points[s]-x)**2+(points[s+1]-y)**2<0.16)crackJoint(j);
     }
-    for(const P of pieces){
-      if(P.crushed)continue;
-      const a=P.anchor*3;
-      if((!frontOnly||restNormals[a+2]>-0.35)&&(points[a]-x)**2+(points[a+1]-y)**2<0.08)crushPiece(P);
-    }
-  }
-  function bigBurst(x,y){
-    let z=tableZ;for(let i=0;i<vertexCount;i++){const dx=points[3*i]-x,dy=points[3*i+1]-y;if(dx*dx+dy*dy<0.04&&points[3*i+2]>z)z=points[3*i+2];}
-    breakCrustAt(x,y);
     const J=toy.juice,k=Math.min(1,juiceLeft/30);
-    // 开放式款式：从受力点向整圈空间喷散，不再把汁迹画在一张袋膜贴图里。
-    const jets=toy.bag?(4+(Math.random()*3|0)):(8+(Math.random()*5|0));
-    for(let q=0;q<jets;q++){
-      const a=rand(0,6.28)+q*6.28/jets,cx=Math.cos(a),cy=Math.sin(a);
-      const count=toy.bag?Math.round(14*k)+4:Math.round(18*k)+10;
-      for(let i=0;i<count;i++){
-        const sp=toy.bag?rand(1.2,3.4):rand(2.4,5.2);
-        const vz=toy.bag?rand(0.3,1.6):rand(1.0,3.4);
-        spawnDrop(x+cx*0.05,y+cy*0.05,z+0.01,
-          cx*sp+rand(-0.7,0.7),cy*sp+rand(-0.7,0.7),vz,
-          rand(J.size[0],J.size[1])*(toy.bag?1.2:rand(1.25,1.8)));
-      }
-      if(toy.bag){
-        for(let t=0.03;t<0.45*k+0.1;t+=0.025)
-          paintJuice(x+cx*t+rand(-0.02,0.02),y+cy*t+rand(-0.02,0.02),0.05*(1-t)+0.012,0.38);
-      }
-    }
-    if(toy.bag){
-      for(let i=0;i<8;i++){const a=rand(0,6.28),d=rand(0,0.13)*(0.5+k*0.5);paintJuice(x+Math.cos(a)*d,y+Math.sin(a)*d*0.8,rand(0.03,0.08)*(0.6+k*0.5),rand(0.3,0.42));}
-    }
-    const stainRadius=toy.bag?0.75:1.25;
-    for(let i=0;i<vertexCount;i++){
-      const d=Math.hypot(points[3*i]-x,points[3*i+1]-y);
-      if(d<stainRadius)juiceStain[i]=Math.min(1,juiceStain[i]+1.1*k*(1-d/stainRadius));
-    }
-    juiceJU=true;juiceLeft-=26*k;bursts.push({x,y,z});
-    feedback.snap(3);feedback.crush(1.5);feedback.splash(1.3);feedback.vibrate('burst');
+    // 少量汁液在袋底缓慢渗开，不向外喷射。
+    for(let i=0;i<3;i++)spawnDrop(x+rand(-0.045,0.045),y+rand(-0.04,0.04),z-0.015,rand(-0.10,0.10),rand(-0.08,0.08),rand(-0.12,0.02),rand(J.size[0]*0.55,J.size[1]*0.72));
+    if(toy.bag){paintJuice(x,y,0.075,0.22);paintJuice(x+rand(-0.04,0.04),y+rand(-0.035,0.035),0.045,0.16);}
+    for(let i=0;i<vertexCount;i++){const d=Math.hypot(points[3*i]-x,points[3*i+1]-y);if(d<0.30)juiceStain[i]=Math.min(1,juiceStain[i]+0.22*k*(1-d/0.30));}
+    juiceJU=true;juiceLeft-=8*k;bursts.push({x,y,z});
+    feedback.squish(0.35);
   }
   function spawnDrop(x,y,z,vx,vy,vz,s){
     const k=dropNext;dropNext=(dropNext+1)%JMAX;
