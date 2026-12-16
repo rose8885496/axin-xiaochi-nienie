@@ -139,7 +139,13 @@ function makeSnackToy(name, kind, colours, background, juice, hardness) {
     })(),
     core,coreSheen:'#FFF0DF',chip:[accent,detail],crumb:[detail,base],
     juice:{word:'爆浆',color:accent,core:juice,size:[.016,.04],drip:[.22,.55]},
-    hardness,flex:hardness<.25?.075:hardness>.65?.11:.09,pressDepth:hardness>.65?.39:hardness<.25?.34:.36,pressDuration:hardness>.7?3.1:hardness>.55?2.8:hardness<.25?2.25:2.55,pressResponse:hardness>.7?9.5:hardness>.55?10.5:hardness<.25?15:12,squeezeResponse:hardness<.25?3.8:hardness>.65?4.2:4.6
+    hardness,
+    // 按材质分配真实不同的节奏：脆壳慢蓄力、软芯缓压、果冻快压慢回弹。
+    flex:({chicken:.12,croissant:.115,pineapple:.105,dumpling:.10,yolk:.09,mochi:.13,milk:.145,peach:.14,jelly:.16,burger:.105,donut:.11,mango:.14})[kind]??.10,
+    pressDepth:({chicken:.43,croissant:.42,pineapple:.40,dumpling:.39,yolk:.38,mochi:.44,milk:.46,peach:.45,jelly:.48,burger:.40,donut:.41,mango:.45})[kind]??.38,
+    pressDuration:({chicken:3.8,croissant:3.6,pineapple:3.4,dumpling:3.3,yolk:2.9,mochi:2.6,milk:2.5,peach:2.5,jelly:2.2,burger:3.0,donut:3.3,mango:2.6})[kind]??2.8,
+    pressResponse:({chicken:8.2,croissant:8.8,pineapple:9.2,dumpling:9.8,yolk:11,mochi:13,milk:14,peach:14,jelly:16,burger:10,donut:9.4,mango:13})[kind]??11,
+    squeezeResponse:({chicken:3.2,croissant:3.4,pineapple:3.6,dumpling:3.8,yolk:4.0,mochi:3.0,milk:2.8,peach:2.9,jelly:2.6,burger:3.7,donut:3.4,mango:2.8})[kind]??3.6
   };
 }
 
