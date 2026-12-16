@@ -27,7 +27,8 @@ function createClaySurface(THREE, mesh) {
   const edgeKey=(a,b)=>a<b?a*N+b:b*N+a;
   for(let i=0;i<N;i++){
     const [x,y,z]=mesh.v[i];
-    if(mesh.pitch){
+    if(mesh.uv){UVu[i]=mesh.uv[i][0];UVv[i]=mesh.uv[i][1];}
+    else if(mesh.pitch){
       const u=0.5+x/(3*mesh.pitch);
       UVu[i]=z<-0.18?0.002+0.003*u:u;UVv[i]=0.5+y/(2*mesh.pitch);
     }
@@ -82,6 +83,17 @@ function createClaySurface(THREE, mesh) {
     }
     for(let i=0;i<N;i++){const l=Math.hypot(NR[3*i],NR[3*i+1],NR[3*i+2])||1;NR[3*i]/=l;NR[3*i+1]/=l;NR[3*i+2]/=l;}
     if(toy.mold)toy.mold.frontNormals.forEach((n,i)=>NR.set(n,3*i));
+    // 轴向换了的款（小笼包轴朝上、奶糖轴横放）按成形后的坐标重算贴图坐标，
+    // 让褶子/糖纸条纹跟着形状走，而不是跟着原始球面走。
+    if(toy.uvAxis){
+      let lo=Infinity,hi=-Infinity;
+      for(let i=0;i<N;i++){const t=P0[3*i+toy.uvAxis];lo=Math.min(lo,t);hi=Math.max(hi,t);}
+      const others=[0,1,2].filter(a=>a!==toy.uvAxis);
+      for(let i=0;i<N;i++){
+        UVu[i]=0.5+Math.atan2(P0[3*i+others[0]],P0[3*i+others[1]])/(2*Math.PI);
+        UVv[i]=(P0[3*i+toy.uvAxis]-lo)/Math.max(hi-lo,1e-6);
+      }
+    }
     for(let e=0;e<E;e++){const a=EI[2*e]*3,b=EI[2*e+1]*3;EL0[e]=Math.hypot(P0[b]-P0[a],P0[b+1]-P0[a+1],P0[b+2]-P0[a+2]);}
     return volumeOf(P0);
   }

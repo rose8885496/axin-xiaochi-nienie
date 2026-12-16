@@ -564,6 +564,35 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
   const sealTop=new THREE.Mesh(new THREE.PlaneGeometry(1,1),sealMat),sealBot=new THREE.Mesh(new THREE.PlaneGeometry(1,1),sealMat);
   sealTop.renderOrder=sealBot.renderOrder=4;
   const bagGroup=new THREE.Group();bagGroup.add(bagFront,sealTop,sealBot);scene.add(bagGroup,tableMesh);
+  // 竹蒸笼底座：小笼包坐在蒸笼上，不再是塑料袋里的一颗球。
+  // 圆壁 + 竹篾底 + 两道箍，包体压扁时蒸笼不动，只当餐具语境。
+  const steamerGroup=(()=>{
+    const group=new THREE.Group();
+    const bamboo=new THREE.MeshStandardMaterial({color:'#C8A061',roughness:0.82,envMapIntensity:0.35});
+    const bambooDark=new THREE.MeshStandardMaterial({color:'#A87F45',roughness:0.85,envMapIntensity:0.3});
+    const wall=new THREE.Mesh(new THREE.CylinderGeometry(1.42,1.36,0.34,64,1,true),bamboo);
+    wall.rotation.x=Math.PI/2;wall.material.side=THREE.DoubleSide;
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(1.42,0.045,10,64),bambooDark);
+    rim.position.z=0.17;
+    const rim2=new THREE.Mesh(new THREE.TorusGeometry(1.38,0.035,10,64),bambooDark);
+    rim2.position.z=-0.15;
+    // 竹篾底：同心圆 + 放射条的贴图
+    const cv=document.createElement('canvas');cv.width=cv.height=512;
+    const g=cv.getContext('2d');
+    g.fillStyle='#D9B87E';g.fillRect(0,0,512,512);
+    for(let r=248;r>10;r-=22){g.strokeStyle=r%44<22?'rgba(150,112,60,0.75)':'rgba(190,150,92,0.8)';g.lineWidth=13;
+      g.beginPath();g.arc(256,256,r,0,6.29);g.stroke();}
+    g.strokeStyle='rgba(140,104,56,0.55)';g.lineWidth=5;
+    for(let k=0;k<24;k++){const a=k/24*6.283;g.beginPath();g.moveTo(256,256);
+      g.lineTo(256+Math.cos(a)*256,256+Math.sin(a)*256);g.stroke();}
+    const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;
+    const base=new THREE.Mesh(new THREE.CircleGeometry(1.42,64),
+      new THREE.MeshStandardMaterial({map:tex,roughness:0.9,envMapIntensity:0.3}));
+    base.position.z=0.10;base.receiveShadow=true;
+    wall.castShadow=wall.receiveShadow=true;
+    group.add(wall,rim,rim2,base);group.visible=false;scene.add(group);
+    return group;
+  })();
   let candyWrapper=null;
   const bpx=x=>(x+BX)/(2*BX)*512,bpy=y=>(BY1-y)/(BY1-BY0)*512;   // 袋子上的位置 → 贴图上的像素
   // 印在袋子正面下半截的标签（像视频里那种包装）
@@ -587,6 +616,9 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
   function setupTable(){
     candyPocket=null;
     bagGroup.visible=!!toy.bag&&!toy.twistWrap;tableMesh.visible=!toy.twistWrap;
+    steamerGroup.visible=!!toy.steamer;
+    // 蒸笼款弱化塑料袋：封口条藏起来，膜只当蒸汽罩的微光，不抢主体
+    sealTop.visible=sealBot.visible=!toy.steamer;
     if(toy.twistWrap&&!candyWrapper){candyWrapper=createCandyWrapper(THREE);scene.add(candyWrapper.group);}
     if(candyWrapper)candyWrapper.group.visible=!!toy.twistWrap;
     let x1=0,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;
@@ -611,7 +643,12 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
     materials.bagSize.set(2*BX,BY1-BY0);
     sealTop.scale.set(2*BX,SEAL,1);sealTop.position.set(0,BY1+SEAL/2,tableZ+0.004);sealBot.scale.set(2*BX,SEAL,1);sealBot.position.set(0,BY0-SEAL/2,tableZ+0.004);
     sealTex.repeat.set(2*BX*3,1);sealTex.needsUpdate=true;
-    if(!toy.twistWrap)drawLabel();
+    if(toy.steamer){
+      // 蒸笼顶面贴着包底，包体坐在竹篾上
+      steamerGroup.position.set(0,(y0+y1)/2,tableZ-0.10);
+      const s=Math.max(x1,(y1-y0)/2)/1.18;steamerGroup.scale.set(s,s,1);
+      const g=labelCv.getContext('2d');g.clearRect(0,0,512,512);bagDirty=true;
+    }else if(!toy.twistWrap)drawLabel();
   }
   // 上面那片膜在 (x,y) 处的高度（网格上插值）；袋子外面就是桌面
   function bagH(A,x,y){

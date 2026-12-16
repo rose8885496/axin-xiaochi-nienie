@@ -129,12 +129,21 @@ mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),
       diffuseColor.rgb*=mix(0.9,1.08,mo);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.0,0.93,0.95),smoothstep(0.83,0.92,vnoise(vRest*120.0))*uPowder);
       if(uPistachio>0.5){
-        // 五花肉夹心：肥瘦相间的粉白层纹 + 焦香肉粒
-        float layer=0.5+0.5*sin((vRest.y*7.0+vRest.x*1.6+vnoise(vRest*5.0)*2.4)*3.14159);
-        vec3 fat=vec3(0.99,0.93,0.86), lean=vec3(0.78,0.38,0.32);
-        diffuseColor.rgb=mix(fat,lean,smoothstep(0.32,0.68,layer));
+        // 五花肉夹心：层纹按厚度方向（z）分层，侧面和裂口都读得出肥瘦相间；
+        // 顶面再叠一层瘦肉里的肥肉花纹，避免裂开后是一整片单色。
+        float wob=vnoise(vRest*vec3(3.0,3.0,1.0))*0.10;
+        float t=clamp((vRest.z+0.34)/0.56+wob,0.0,1.0);
+        vec3 fat=vec3(0.98,0.92,0.84), lean=vec3(0.76,0.36,0.30), darkLean=vec3(0.62,0.27,0.22);
+        vec3 layerCol=fat;
+        layerCol=mix(layerCol,lean,smoothstep(0.14,0.24,t));
+        layerCol=mix(layerCol,fat,smoothstep(0.40,0.50,t));
+        layerCol=mix(layerCol,darkLean,smoothstep(0.62,0.72,t));
+        layerCol=mix(layerCol,fat,smoothstep(0.84,0.92,t));
+        float marble=smoothstep(0.55,0.78,vnoise(vRest*vec3(9.0,14.0,2.0)));
+        layerCol=mix(layerCol,fat,marble*0.45*smoothstep(0.55,0.95,t));
+        diffuseColor.rgb=layerCol;
         float nut=vnoise(vRest*36.0);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.42,0.18,0.10),0.55*smoothstep(0.66,0.88,nut));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.42,0.18,0.10),0.35*smoothstep(0.72,0.92,nut));
       }
       float jw=clamp(vJuice,0.0,1.0)*(0.75+0.25*vnoise(vRest*14.0));
       diffuseColor.rgb=mix(diffuseColor.rgb,uJuiceCol,jw*0.88);`)
@@ -193,8 +202,8 @@ float wrinkle(vec2 q){
     shellMat.sheen = shell.sheen ?? 0.35;
     shellMat.envMapIntensity = toy.pistachio ? 0.25 : 0.55;
     shellMat.specularIntensity = toy.pistachio ? 0.48 : 1;
-    if (toy.pistachio) pistachioDrizzle ??= makePistachioDrizzle();
-    const bump = toy.pistachio ? pistachioDrizzle : null;
+    // 五花肉不用酱线 bump：那是巧克力淋酱，留着会读成格子/酱线
+    const bump = null;
     if (shellMat.bumpMap !== bump) {
       shellMat.bumpMap = bump;
       shellMat.bumpScale = 0.012;
