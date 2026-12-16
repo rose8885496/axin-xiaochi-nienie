@@ -41,7 +41,8 @@ class ToyFrame {
   }
 
   fitCamera(camera, w, h, displayScale = 1) {
-    const height = this.viewHeight(w, h) / displayScale, pixels = h / height;
+    const mobilePortraitBoost = w <= 600 && h > w ? 1.08 : 1;
+    const height = this.viewHeight(w, h) / (displayScale * mobilePortraitBoost), pixels = h / height;
     camera.zoom = 2 * Math.tan(camera.fov * Math.PI / 360) / height;
     camera.setViewOffset(w, h, this.centerX * pixels, -this.centerY * pixels, w, h);
   }
