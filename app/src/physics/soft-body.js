@@ -626,8 +626,8 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
     tableZ=z0;restHeight=z1-z0;
     tableMesh.position.set(0,0,tableZ-(toy.bag?0.012:T+0.004));
     if(!toy.bag)return;
-    // 袋子四周比番茄宽一圈：压扁时番茄往四周摊开、汁流到旁边，都还在袋子里
-    BX=x1+0.36;BY0=y0-0.36;BY1=y1+0.36;TY0=y0;TY1=y1;
+    // 袋子四周留出更宽的活动余量：玩具可以大幅摊开，碎屑和汁液仍留在袋内
+    BX=x1+0.68;BY0=y0-0.68;BY1=y1+0.68;TY0=y0;TY1=y1;
     if(toy.twistWrap){
       const cy=(y0+y1)*0.5;
       candyPocket=new CandyPocket(BX,cy);
