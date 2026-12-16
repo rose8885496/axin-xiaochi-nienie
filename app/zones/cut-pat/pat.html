@@ -1,0 +1,499 @@
+<!doctype html>
+<!--
+  阿信小吃摊捏捏 v3 · 拍黄瓜
+  改自 mashukui/web-games 的 whack-a-mole（MIT，见同目录 LICENSE）：
+  保留 3×3 / 60 秒计分 / 越拍越快 / 金色 +3 / 炸弹 −2，洞口换成砧板大格，
+  地鼠换成冒头的黄瓜段（拍扁动画 + 啪声），炸弹换成辣椒油碟，文案中文大白话。
+  自包含单文件：零依赖、无外链、无统计。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#FFF8EC">
+<title>拍黄瓜｜阿信小吃摊捏捏</title>
+<link rel="icon" href="data:,">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    background:#FFF8EC;color:#33241A;overflow:hidden;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;
+    padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
+            max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+    display:flex;flex-direction:column;gap:8px;min-height:100vh;min-height:100svh;
+  }
+  .layout{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+  .panel{width:min(94vw,560px);display:flex;flex-direction:column;gap:10px}
+  .navrow{display:flex;gap:10px;align-items:center}
+  .navbtn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    min-height:56px;min-width:56px;padding:0 18px;border-radius:999px;
+    background:#fff;border:2px solid #EBDCC4;color:#33241A;cursor:pointer;
+    font:inherit;font-size:16.5px;font-weight:700;text-decoration:none;touch-action:manipulation;
+    transition:transform .08s ease,background .08s ease;white-space:nowrap;
+  }
+  .navbtn:active{transform:scale(.95);background:#F7EBD2}
+  .navbtn:focus-visible,button:focus-visible{outline:3px solid #4E7A3A;outline-offset:2px}
+  .navrow .spacer{flex:1}
+  .head{text-align:center}
+  .head h1{font-size:clamp(30px,6vw,44px);font-weight:800;color:#33691E;line-height:1.15}
+  .head .sub{margin-top:2px;font-size:15px;font-weight:600;color:#7A6552}
+  .stats{display:flex;gap:10px}
+  .stat{flex:1;text-align:center;background:#fff;border:2px solid #EBDCC4;border-radius:16px;padding:8px 4px}
+  .stat .val{font-size:28px;font-weight:800;line-height:1.15;color:#33241A}
+  .stat small{display:block;margin-top:1px;font-size:12.5px;font-weight:700;color:#7A6552}
+  .stat.low .val{color:#C0391F}
+  .tip{font-size:15px;line-height:1.65;color:#5C4633;text-align:center}
+  .tip b{color:#33691E}.tip .warn{color:#C0391F;font-weight:800}
+
+  /* 砧板：3×3 大格。手机每格≥72px、iPad 每格≥96px（见下方尺寸公式） */
+  .boardWrap{
+    position:relative;flex:0 0 auto;border-radius:26px;padding:12px;
+    width:min(94vw,54svh,560px);aspect-ratio:1;
+    background:
+      repeating-linear-gradient(90deg,rgba(150,105,55,.16) 0 3px,transparent 3px 64px),
+      linear-gradient(160deg,#E4C08A,#C99F5F);
+    box-shadow:0 16px 42px rgba(51,36,26,.26),inset 0 0 0 3px rgba(120,80,40,.35);
+  }
+  .board{
+    display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
+    gap:10px;width:100%;height:100%;touch-action:none;
+  }
+  .cell{
+    position:relative;border:none;border-radius:18px;cursor:pointer;padding:0;overflow:hidden;
+    font-family:inherit;touch-action:none;
+    background:radial-gradient(ellipse at 50% 42%,#A87C48 0%,#8A6234 72%,#75512A 100%);
+    box-shadow:inset 0 8px 16px rgba(40,24,8,.55),inset 0 -3px 0 rgba(255,235,200,.25);
+    transition:transform .07s ease,filter .07s ease;
+  }
+  .cell:active{transform:scale(.965);filter:brightness(1.18)}   /* 点按立即反馈 */
+  .cell .thing{
+    position:absolute;inset:6% 10%;pointer-events:none;opacity:0;
+    transform:translateY(46%) scale(.68);
+    transition:transform .17s cubic-bezier(.34,1.45,.64,1),opacity .12s ease;
+    filter:drop-shadow(0 5px 5px rgba(40,24,8,.4));
+  }
+  .cell .thing svg{width:100%;height:100%;display:block}
+  .cell.up .thing{transform:translateY(0) scale(1);opacity:1}
+  .cell.flat .thing{                                     /* 拍扁！ */
+    transform:translateY(30%) scale(1.3,.32) rotate(-4deg);opacity:1;
+    transition:transform .09s ease-in,opacity .12s ease;
+  }
+  .cell .badge{
+    position:absolute;top:7px;right:7px;z-index:2;pointer-events:none;
+    min-width:34px;padding:3px 8px;border-radius:999px;font-size:14px;font-weight:800;
+    background:#FFD76E;color:#5A3E00;opacity:0;transform:scale(.6);transition:all .15s ease;
+  }
+  .cell.up .badge{opacity:1;transform:scale(1)}
+  .cell .badge.bad{background:#C0391F;color:#fff}
+  .drop{
+    position:absolute;left:50%;top:58%;width:9px;height:9px;border-radius:50%;
+    background:#8FD16B;pointer-events:none;opacity:0;z-index:2;
+  }
+  .cell.flat .drop{animation:splash .34s ease-out forwards}
+  @keyframes splash{
+    0%{opacity:1;transform:translate(-50%,-50%) scale(1)}
+    100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.45)}
+  }
+  .float{
+    position:absolute;left:50%;top:8%;transform:translateX(-50%);z-index:3;
+    font-size:21px;font-weight:800;color:#FFF6DE;pointer-events:none;
+    text-shadow:0 2px 0 rgba(40,24,8,.55);animation:floatUp .62s ease-out forwards;
+  }
+  .float.minus{color:#FF9A8A}
+  @keyframes floatUp{0%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-36px)}}
+
+  .overlay{
+    position:absolute;inset:0;z-index:5;border-radius:26px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;justify-content:safe center;
+    gap:13px;text-align:center;padding:22px;color:#FFF6DE;background:rgba(38,52,26,.88);overflow-y:auto;
+  }
+  .hidden{display:none!important}
+  .overlay .icon-big{font-size:52px;line-height:1;animation:floaty 2s ease-in-out infinite}
+  @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  .overlay h2{font-size:clamp(30px,6vw,44px);font-weight:800}
+  .overlay .tip{color:#F2EAD2;font-size:clamp(15px,2.8vw,18px)}
+  .overlay .tip b{color:#FFD76E}.overlay .tip .warn{color:#FF9A8A}
+  .overlay .best{font-size:15px;opacity:.85}
+  .score-final{font-size:62px;font-weight:800;line-height:1}
+  .score-final small{font-size:20px;font-weight:700;opacity:.85}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  .bigbtn{
+    display:inline-flex;align-items:center;justify-content:center;
+    min-height:64px;min-width:160px;padding:0 34px;border:none;border-radius:999px;cursor:pointer;
+    font:inherit;font-size:21px;font-weight:800;text-decoration:none;touch-action:manipulation;
+    transition:transform .08s ease,box-shadow .08s ease;
+  }
+  .bigbtn:active{transform:scale(.95) translateY(2px)}
+  .btn-primary{background:#4E7A3A;color:#fff;box-shadow:0 5px 0 #2E4D22}
+  .btn-primary:active{box-shadow:0 2px 0 #2E4D22}
+  .btn-ghost{background:rgba(255,246,222,.16);color:#FFF6DE;box-shadow:0 5px 0 rgba(0,0,0,.35)}
+  .new-record{background:#FFD76E;color:#5A3E00;font-size:15px;font-weight:800;padding:6px 18px;border-radius:999px}
+  .credit{flex:0 0 auto;text-align:center;font-size:12.5px;color:#7A6552}
+
+  /* 横屏：左边面板、右边大砧板，铺满不浪费 */
+  @media (orientation:landscape){
+    .layout{flex-direction:row;gap:20px}
+    .panel{width:clamp(232px,28vw,332px)}
+    .head{text-align:left}
+    .tip{text-align:left}
+    .boardWrap{width:min(60vw,90svh,600px)}
+  }
+  /* 矮屏竖屏：收起说明，保住格子大小 */
+  @media (orientation:portrait) and (max-height:720px){
+    .head .sub,.panel>.tip{display:none}
+    .head h1{font-size:28px}
+    .stat .val{font-size:23px}
+    .boardWrap{width:min(94vw,56svh,560px)}
+  }
+  /* 手机横屏矮屏：面板与浮层收紧 */
+  @media (orientation:landscape) and (max-height:500px){
+    .head .sub,.panel>.tip,.credit{display:none}
+    .head h1{font-size:30px}
+    .stat .val{font-size:23px}
+    .overlay{gap:8px;padding:14px}
+    .overlay .icon-big{display:none}
+    .overlay h2{font-size:30px}
+    .overlay .tip{font-size:15px;line-height:1.55}
+    .bigbtn{min-height:56px;font-size:19px}
+  }
+</style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="panel">
+      <div class="navrow">
+        <a class="navbtn" href="./index.html" aria-label="返回切年糕乐和拍黄瓜菜单">← 菜单</a>
+        <a class="navbtn" href="../../index.html" aria-label="返回阿信小吃摊主页">主页</a>
+        <span class="spacer"></span>
+        <button class="navbtn" id="soundBtn" type="button" aria-pressed="true" aria-label="开关声音">🔊</button>
+      </div>
+      <div class="head">
+        <h1>拍黄瓜</h1>
+        <p class="sub">60 秒，冒一个拍扁一个</p>
+      </div>
+      <div class="stats" aria-hidden="true">
+        <div class="stat" id="st-time-box"><div class="val" id="st-time">60</div><small>还剩（秒）</small></div>
+        <div class="stat"><div class="val" id="st-score">0</div><small>拍了（分）</small></div>
+        <div class="stat"><div class="val" id="st-best">0</div><small>最高</small></div>
+      </div>
+      <p class="tip">黄瓜段 <b>+1 分</b>，金脆黄瓜 <b>+3 分</b>，<span class="warn">辣椒油碟别拍，拍了 −2 分</span>。越往后冒得越快！</p>
+    </aside>
+
+    <main class="boardWrap">
+      <div class="board" id="board" aria-label="拍黄瓜砧板：九个大格，黄瓜段冒头就点它拍扁"></div>
+
+      <section class="overlay" id="start-overlay">
+        <div class="icon-big" aria-hidden="true">🥒</div>
+        <h2>拍黄瓜</h2>
+        <p class="tip"><b>60 秒</b>，黄瓜段从砧板格子里冒头，点它就拍扁。<br>
+        普通黄瓜 +1 分，金脆黄瓜 +3 分，<span class="warn">辣椒油碟千万别拍，−2 分</span>。</p>
+        <p class="best" id="start-best"></p>
+        <div class="btn-row"><button class="bigbtn btn-primary" id="btn-start" type="button">开始拍</button></div>
+      </section>
+
+      <section class="overlay hidden" id="over-overlay">
+        <div class="icon-big" id="ov-medal" aria-hidden="true">🏆</div>
+        <h2>时间到！</h2>
+        <div class="score-final"><span id="final-score">0</span><small> 分</small></div>
+        <p class="tip" id="ov-hits"></p>
+        <div class="new-record hidden" id="new-record">🏆 新纪录！</div>
+        <p class="best" id="over-best"></p>
+        <div class="btn-row">
+          <button class="bigbtn btn-primary" id="btn-retry" type="button">再拍一局</button>
+          <a class="bigbtn btn-ghost" href="./index.html">回菜单</a>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="credit">改自 mashukui/web-games 的 whack-a-mole（MIT，见同目录 LICENSE）· 声音为网页合成，无外链</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 声音：Web Audio 全合成（啪声 = 噪声 + 低音坠落） ---------- */
+  var audioCtx = null, muted = false;
+  function ac() {
+    if (!audioCtx) {
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+  function tone(freq, dur, type, vol, delay, slideTo) {
+    if (muted) return;
+    var c = ac(); if (!c) return;
+    try {
+      var t0 = c.currentTime + (delay || 0);
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+      g.gain.setValueAtTime(vol || 0.1, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g); g.connect(c.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+  function noise(dur, vol, fFrom, fTo) {
+    if (muted) return;
+    var c = ac(); if (!c) return;
+    try {
+      var n = Math.max(1, Math.floor(c.sampleRate * dur));
+      var buf = c.createBuffer(1, n, c.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      var src = c.createBufferSource(); src.buffer = buf;
+      var f = c.createBiquadFilter(); f.type = 'lowpass';
+      f.frequency.setValueAtTime(fFrom, c.currentTime);
+      f.frequency.exponentialRampToValueAtTime(Math.max(50, fTo), c.currentTime + dur);
+      var g = c.createGain(); g.gain.value = vol;
+      src.connect(f); f.connect(g); g.connect(c.destination);
+      src.start();
+    } catch (e) {}
+  }
+  var sfx = {
+    pat:   function () { noise(0.1, 0.3, 1600, 240); tone(230, 0.11, 'sine', 0.16, 0, 68); },   /* 啪！ */
+    gold:  function () { noise(0.1, 0.26, 1800, 300); tone(880, 0.09, 'triangle', 0.1, 0.02); tone(1320, 0.12, 'triangle', 0.09, 0.1); },
+    chili: function () { noise(0.3, 0.24, 900, 150); tone(160, 0.3, 'sawtooth', 0.11, 0, 60); },
+    knock: function () { tone(150, 0.06, 'sine', 0.045, 0, 95); },                              /* 拍空砧板 */
+    over:  function () { [0, 140, 280].forEach(function (d, i) { tone(660 - i * 140, 0.17, 'triangle', 0.1, d / 1000); }); }
+  };
+  function bindTap(el, fn) {
+    var last = 0;
+    function run(e) {
+      var now = Date.now();
+      if (now - last < 700) return;
+      last = now; fn(e);
+    }
+    el.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      run(e);
+    });
+    el.addEventListener('click', run);
+  }
+  var soundBtn = document.getElementById('soundBtn');
+  bindTap(soundBtn, function () {
+    muted = !muted;
+    soundBtn.textContent = muted ? '🔇' : '🔊';
+    soundBtn.setAttribute('aria-pressed', String(!muted));
+    if (!muted) tone(880, 0.07, 'triangle', 0.06);
+  });
+
+  /* ---------- 冒头的东西（内联 SVG 手绘） ---------- */
+  function cukeSVG(gold) {
+    var body = gold ? '#8FAE2E' : '#3F8F2E', stripe = gold ? '#D8E88A' : '#6FB84F';
+    var face = gold ? '#F6F0BC' : '#DFF2C8', seed = gold ? '#B9A83E' : '#8FBE6E';
+    return '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<rect x="27" y="20" width="46" height="70" rx="21" fill="' + body + '"/>' +
+      '<path d="M40 30v52M60 30v52" stroke="' + stripe + '" stroke-width="7" stroke-linecap="round"/>' +
+      '<ellipse cx="50" cy="22" rx="22" ry="10" fill="' + face + '"/>' +
+      '<ellipse cx="41" cy="22" rx="4" ry="2.4" fill="' + seed + '"/>' +
+      '<ellipse cx="54" cy="19" rx="4" ry="2.4" fill="' + seed + '"/>' +
+      '<ellipse cx="50" cy="26" rx="4" ry="2.4" fill="' + seed + '"/>' +
+      (gold ? '<path d="M16 14l3 8 8 3-8 3-3 8-3-8-8-3 8-3zM84 34l2.4 6.4 6.4 2.4-6.4 2.4L84 52l-2.4-6.4-6.4-2.4 6.4-2.4z" fill="#FFD76E"/>' : '') +
+      '</svg>';
+  }
+  var CHILI_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+    '<ellipse cx="50" cy="66" rx="40" ry="17" fill="#F2E4CC"/>' +
+    '<ellipse cx="50" cy="61" rx="35" ry="14" fill="#C12714"/>' +
+    '<ellipse cx="38" cy="58" rx="9" ry="3.6" fill="#E85A3C"/>' +
+    '<ellipse cx="62" cy="64" rx="7" ry="3" fill="#E85A3C"/>' +
+    '<path d="M30 52q20-26 44-18q-6 20-30 24q-10 1-14-6z" fill="#D93A22"/>' +
+    '<path d="M72 36q8-8 16-6q-4 8-12 10z" fill="#3F8F2E"/>' +
+    '<text x="50" y="70" text-anchor="middle" font-size="17" font-weight="800" fill="#FFF3D6">辣</text>' +
+    '</svg>';
+
+  var KINDS = {
+    cuke:  { points: 1,  weight: 68, svg: cukeSVG(false), badge: '+1', bad: false },
+    gold:  { points: 3,  weight: 14, svg: cukeSVG(true),  badge: '+3', bad: false },
+    chili: { points: -2, weight: 18, svg: CHILI_SVG,      badge: '别拍', bad: true }
+  };
+
+  /* ---------- 状态 ---------- */
+  var CELLS = 9, DURATION = 60, TICK = 0.1;
+  var BEST_KEY = 'axin_pat_cucumber_best_v1';
+  function loadBest() { try { return parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch (e) { return 0; } }
+  function saveBest() { try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) {} }
+  var best = loadBest();
+
+  var STATE = { READY: 0, PLAYING: 1, OVER: 2 };
+  var state = STATE.READY;
+  var cells = [], active = {}, timeLeft = DURATION, score = 0, hits = 0, chilis = 0;
+  var spawnCooldown = 0, ticker = null;
+
+  var boardEl = document.getElementById('board');
+  var startOverlay = document.getElementById('start-overlay');
+  var overOverlay = document.getElementById('over-overlay');
+  var DROPS = [[-52, -30], [48, -38], [-62, 8], [60, 4], [-34, -52], [36, -56]];
+
+  for (var i = 0; i < CELLS; i++) {
+    (function (idx) {
+      var b = document.createElement('button');
+      b.className = 'cell'; b.type = 'button';
+      b.setAttribute('aria-label', '砧板格子 ' + (idx + 1));
+      var drops = DROPS.map(function (d) {
+        return '<span class="drop" style="--dx:' + d[0] + 'px;--dy:' + d[1] + 'px"></span>';
+      }).join('');
+      b.innerHTML = '<span class="thing"></span><span class="badge"></span>' + drops;
+      /* pointerdown 立即拍，不等 click（iPad 点按无延迟）；键盘回车走 click */
+      b.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        pat(idx);
+      });
+      b.addEventListener('click', function (e) { if (e.detail === 0) pat(idx); });
+      b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      boardEl.appendChild(b);
+      cells.push(b);
+    })(i);
+  }
+
+  function refreshBest() {
+    document.getElementById('start-best').textContent =
+      best > 0 ? '你最高拍过 ' + best + ' 分' : '头一回玩？手快一点！';
+    document.getElementById('over-best').textContent = '最高纪录 ' + best + ' 分';
+  }
+  function renderHud() {
+    document.getElementById('st-score').textContent = score;
+    document.getElementById('st-best').textContent = best;
+    document.getElementById('st-time').textContent = Math.max(0, Math.ceil(timeLeft));
+    document.getElementById('st-time-box').classList.toggle('low', timeLeft <= 10);
+  }
+
+  /* ---------- 冒头 ---------- */
+  function pickKind() {
+    var total = 0, k;
+    for (k in KINDS) total += KINDS[k].weight;
+    var r = Math.random() * total;
+    for (k in KINDS) { r -= KINDS[k].weight; if (r <= 0) return k; }
+    return 'cuke';
+  }
+  function progress() { return 1 - timeLeft / DURATION; }
+  function spawnInterval() { return Math.max(0.32, 0.95 - progress() * 0.6); }
+  function lifeTime() { return Math.max(0.72, 1.35 - progress() * 0.6); }
+
+  function spawn() {
+    var free = [];
+    for (var i = 0; i < CELLS; i++) {
+      if (!active[i] && !cells[i].classList.contains('flat')) free.push(i);
+    }
+    if (!free.length) return;
+    var idx = free[Math.floor(Math.random() * free.length)];
+    var kind = pickKind();
+    active[idx] = { kind: kind, until: timeLeft - lifeTime() };
+    var cell = cells[idx];
+    cell.querySelector('.thing').innerHTML = KINDS[kind].svg;
+    var badge = cell.querySelector('.badge');
+    badge.textContent = KINDS[kind].badge;
+    badge.classList.toggle('bad', KINDS[kind].bad);
+    cell.classList.remove('flat');
+    /* 强制重排，让冒头动画从头播 */
+    void cell.offsetWidth;
+    cell.classList.add('up');
+  }
+  function hide(idx) {
+    cells[idx].classList.remove('up', 'flat');
+    delete active[idx];
+  }
+
+  /* ---------- 拍 ---------- */
+  function pat(idx) {
+    ac();                                            /* 借这次点按解锁声音 */
+    if (state !== STATE.PLAYING) return;
+    var a = active[idx];
+    if (!a) { sfx.knock(); return; }                 /* 拍空砧板也有声有反馈 */
+    var kind = a.kind, pts = KINDS[kind].points;
+    delete active[idx];
+    var cell = cells[idx];
+    cell.classList.remove('up');
+    cell.classList.add('flat');                      /* 拍扁动画 + 汁水四溅 */
+    var token = String(Date.now()) + '-' + idx;
+    cell.dataset.flatToken = token;
+    setTimeout(function () {
+      if (cell.dataset.flatToken === token) cell.classList.remove('flat');
+    }, 210);
+    if (pts > 0) {
+      score += pts; hits++;
+      if (kind === 'gold') sfx.gold(); else sfx.pat();
+      if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
+    } else {
+      score = Math.max(0, score + pts); chilis++;
+      sfx.chili();
+      if (navigator.vibrate) { try { navigator.vibrate([30, 40, 30]); } catch (e) {} }
+    }
+    floatText(idx, (pts > 0 ? '+' : '') + pts, pts < 0);
+    renderHud();
+  }
+  function floatText(idx, text, minus) {
+    var span = document.createElement('span');
+    span.className = 'float' + (minus ? ' minus' : '');
+    span.textContent = text;
+    cells[idx].appendChild(span);
+    setTimeout(function () { if (span.parentNode) span.parentNode.removeChild(span); }, 640);
+  }
+
+  /* ---------- 计时 ---------- */
+  function tick() {
+    if (state !== STATE.PLAYING) return;
+    timeLeft -= TICK;
+    for (var idx in active) {
+      if (active[idx].until >= timeLeft) hide(Number(idx));   /* 没拍着，缩回去了 */
+    }
+    spawnCooldown -= TICK;
+    if (spawnCooldown <= 0) {
+      spawnCooldown = spawnInterval();
+      spawn();
+      if (progress() > 0.45 && Math.random() < 0.45) spawn(); /* 后半程可能同时冒两个 */
+    }
+    renderHud();
+    if (timeLeft <= 0) finish();
+  }
+  function startGame() {
+    ac();
+    score = 0; hits = 0; chilis = 0; timeLeft = DURATION;
+    spawnCooldown = 0.3; active = {};
+    cells.forEach(function (c) {
+      c.classList.remove('up', 'flat');
+      c.querySelector('.thing').innerHTML = '';
+    });
+    state = STATE.PLAYING;
+    startOverlay.classList.add('hidden');
+    overOverlay.classList.add('hidden');
+    renderHud();
+    if (ticker) clearInterval(ticker);
+    ticker = setInterval(tick, TICK * 1000);
+    spawn();
+  }
+  function finish() {
+    state = STATE.OVER;
+    if (ticker) { clearInterval(ticker); ticker = null; }
+    for (var idx in active) hide(Number(idx));
+    sfx.over();
+    var isRecord = score > best;
+    if (isRecord) { best = score; saveBest(); }
+    document.getElementById('final-score').textContent = score;
+    document.getElementById('ov-hits').textContent =
+      '拍扁了 ' + hits + ' 根黄瓜' + (chilis ? '，误拍辣椒油 ' + chilis + ' 次' : '，一次辣椒油都没碰，稳！');
+    document.getElementById('ov-medal').textContent =
+      score >= 70 ? '👑' : score >= 50 ? '🥇' : score >= 30 ? '🥈' : score >= 15 ? '🥉' : '🥒';
+    document.getElementById('new-record').classList.toggle('hidden', !isRecord);
+    refreshBest(); renderHud();
+    overOverlay.classList.remove('hidden');
+  }
+
+  bindTap(document.getElementById('btn-start'), startGame);
+  bindTap(document.getElementById('btn-retry'), startGame);
+  window.addEventListener('keydown', function (e) {
+    if (e.key === ' ' || e.key === 'Enter') {
+      if (state === STATE.READY || state === STATE.OVER) { e.preventDefault(); startGame(); }
+    }
+  });
+
+  refreshBest(); renderHud();
+})();
+</script>
+</body>
+</html>
