@@ -80,7 +80,17 @@ function drawSnack(kind, base, accent, detail) {
     } else if(kind==='mochi'){
       g.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<900;i++){const x=rnd()*W,y=rnd()*H;g.fillRect(x,y,2+rnd()*3,2+rnd()*3);}
     } else if(kind==='chicken'){
-      for(let i=0;i<480;i++){const x=rnd()*W,y=rnd()*H,r=2+rnd()*9;g.fillStyle=rnd()<.5?'rgba(255,224,154,.6)':'rgba(94,43,18,.24)';g.beginPath();g.arc(x,y,r,0,7);g.fill();}
+      // 脆皮炸鸡：不规则金黄炸衣颗粒、深色炸痕和凸起脆壳碎片。
+      for(let i=0;i<720;i++){
+        const x=rnd()*W,y=rnd()*H,rx=3+rnd()*13,ry=2+rnd()*8;
+        g.fillStyle=rnd()<.58?'rgba(255,218,139,.62)':'rgba(105,48,18,.25)';
+        g.beginPath();g.ellipse(x,y,rx,ry,rnd()*3,0,Math.PI*2);g.fill();
+      }
+      for(let i=0;i<95;i++){
+        const x=rnd()*W,y=rnd()*H,s=5+rnd()*15;
+        g.fillStyle=rnd()<.6?'rgba(255,235,177,.72)':'rgba(116,54,20,.34)';
+        g.beginPath();g.moveTo(x-s,y);g.lineTo(x-s*.25,y-s*.7);g.lineTo(x+s*.8,y-s*.35);g.lineTo(x+s,y+s*.45);g.lineTo(x-s*.5,y+s*.65);g.closePath();g.fill();
+      }
     } else if(kind==='milk'){
       g.fillStyle='rgba(255,255,255,.42)';g.fillRect(0,H*.13,W,H*.08);g.fillRect(0,H*.78,W,H*.07);
     } else if(kind==='peach'){
@@ -114,7 +124,7 @@ function makeSnackToy(name, kind, colours, background, juice, hardness) {
     sound:kind==='chicken'?{crunch:1.85,squish:.28,crinkle:.72,pitch:1.28,impact:1.25}:kind==='mochi'?{crunch:.38,squish:1.65,crinkle:.25,pitch:.82,impact:.7}:kind==='jelly'?{crunch:.22,squish:1.35,crinkle:.18,pitch:.72,impact:.55}:kind==='croissant'?{crunch:1.5,squish:.42,crinkle:.55,pitch:1.12,impact:1.1}:{crunch:1,squish:1,crinkle:1,pitch:1,impact:1},
     core,coreSheen:'#FFF0DF',chip:[accent,detail],crumb:[detail,base],
     juice:{word:'爆浆',color:accent,core:juice,size:[.016,.04],drip:[.22,.55]},
-    hardness,flex:hardness<.35?.045:.075,pressDepth:.28
+    hardness,flex:kind==='chicken'?.045:hardness<.35?.045:.075,pressDepth:kind==='chicken'?.24:.28
   };
 }
 
