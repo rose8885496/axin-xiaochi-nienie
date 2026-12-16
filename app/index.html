@@ -42,16 +42,20 @@
     </div>
     <button class="roll" id="rollBtn" type="button" hidden>揉圆</button>
   </footer>
+  <p class="wreck-toast" id="wreckToast" role="status" hidden>捏碎了！碎片留一地，不回弹。</p>
+  <button class="again" id="againBtn" type="button" hidden>再来一个 · 无限重来</button>
+  <div class="charge-hud" id="chargeHud" hidden role="status" aria-live="polite"><strong id="chargeTitle">蓄力中…</strong><span id="chargeText">条变红时抓爆，碎片爆浆翻倍</span><div class="hud-meter"><i id="chargeMeter"></i></div></div>
+  <p class="combo" id="combo" hidden></p>
   <section class="start gesture-start" id="start" aria-labelledby="startTitle">
     <p class="eyebrow">摄像头手势优先 · 不是点屏幕小游戏</p>
     <h2 id="startTitle">伸出手，直接捏它</h2>
-    <p class="lead">把手机或 iPad 立起来，前置摄像头对着你。画面只在你的浏览器里识别，不上传。</p>
+    <p class="lead">把手机或 iPad 立起来，前置摄像头对着你。捏碎它，反正无限重来——打开声音，听敲壳哒哒、咔嚓裂壳、沙沙揉碎、爆浆咕叽。画面只在你的浏览器里识别，不上传。</p>
     <div class="gesture-guide" aria-label="手势教学">
       <div class="gesture-card"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 34V16a4 4 0 0 1 8 0V12a4 4 0 0 1 8 0v4V11a4 4 0 0 1 8 0v7V14a4 4 0 0 1 8 0v18c0 12-7 20-17 20S16 44 14 34l-2-9c-.6-3 3-5 5-2l1 2"/></svg><strong>1 张开手掌</strong><span>停半秒，拿起捏捏</span></div>
-      <div class="gesture-card"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M16 30v-8a5 5 0 0 1 10 0v-4a5 5 0 0 1 10 0v-3a5 5 0 0 1 10 0v15c0 12-7 20-17 20S14 42 14 32v-6a5 5 0 0 1 2-4"/><path d="M14 34h34M20 44c6 3 14 3 22-1"/></svg><strong>2 慢慢握拳</strong><span>拇指对准位置，握多紧压多深</span></div>
-      <div class="gesture-card"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M25 32H9m0 0 7-7M9 32l7 7M39 32h16m0 0-7-7m7 7-7 7"/><circle cx="32" cy="32" r="7"/></svg><strong>3 双手外拉</strong><span>两手握住往两边拉，拉伸包装袋</span></div>
+      <div class="gesture-card"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M16 30v-8a5 5 0 0 1 10 0v-4a5 5 0 0 1 10 0v-3a5 5 0 0 1 10 0v15c0 12-7 20-17 20S14 42 14 32v-6a5 5 0 0 1 2-4"/><path d="M14 34h34M20 44c6 3 14 3 22-1"/></svg><strong>2 双手抓爆</strong><span>两只手一起握紧抓爆它；单手慢慢握是慢捏</span></div>
+      <div class="gesture-card"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M25 32H9m0 0 7-7M9 32l7 7M39 32h16m0 0-7-7m7 7-7 7"/><circle cx="32" cy="32" r="7"/></svg><strong>3 揉烂重来</strong><span>裂壳、爆浆、揉烂三段，碎了点「再来一个」无限重来</span></div>
     </div>
-    <p id="startP2">松开手它就恢复；连续挤压，脆皮会裂、汁会爆出来。藕片还能选 1～5 片叠着捏。</p>
+    <p id="startP2">捏碎了不回弹，碎片飞一地；捏到报废点「再来一个」，无限重来。藕片还能选 1～5 片叠着捏。</p>
     <div class="acts"><button id="goBtn" class="primary" type="button">打开摄像头，用手捏</button><button id="mouseBtn" class="secondary" type="button">没有摄像头，先用手指</button></div>
     <p class="msg" id="msg" role="status"></p>
     <div class="cam-fail" id="camFail" hidden>
@@ -108,7 +112,7 @@ window.__bindTap=function(el,fn){
 })();
 </script>
 <script src="src/framing.js"></script>
-<script src="src/feedback.js?v=crunch-layer-2026-12-17"></script>
+<script src="src/feedback.js"></script>
 
 <script src="src/input/hand-pose.js"></script>
 <script src="src/input/hand-tracking.js"></script>
@@ -120,7 +124,7 @@ window.__bindTap=function(el,fn){
 <script src="src/physics/clay-surface.js"></script>
 <script src="src/physics/soft-materials.js"></script>
 <script src="src/physics/wax-shell.js"></script>
-<script src="src/physics/soft-body.js?v=fix-breakcrustat-1d473e5"></script>
+<script src="src/physics/soft-body.js"></script>
 
 <script src="src/toys/tomato.js"></script>
 <script src="src/toys/chocolate/mold.js"></script>
@@ -133,6 +137,7 @@ window.__bindTap=function(el,fn){
 <script src="src/toys/seal.js"></script>
 <script src="src/toys/osmanthus/native.js"></script>
 <script src="src/toys/catalog.js"></script>
+<script src="src/crush.js"></script>
 
 <script src="src/main.js"></script>
 
