@@ -289,10 +289,10 @@ const appleClayGrain = 'iIeKqpmrze7d7////+//7ut2iYh2VohnZURXdmZERDRoeaupmId3iIiI
 // separate closed surface, so opening a crack actually reveals the core underneath.
 function createAppleModelKit(THREE) {
   const tau = Math.PI * 2;
-  const width = 1.14, depth = 1.134, thickness = 0.218;
+  const width = 1.14, depth = 1.134, thickness = 0.150; // 藕片薄切
   // Model the press in the sculpt's coordinates. Apply the same physical
   // dimensions to the display mesh, stack contacts and exported asset.
-  const scale = new THREE.Vector3(0.90, 0.90, 1.05);
+  const scale = new THREE.Vector3(0.90, 0.90, 0.82);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const smooth = (lo, hi, v) => {
     const t = clamp((v - lo) / (hi - lo), 0, 1);
@@ -361,14 +361,26 @@ function createAppleModelKit(THREE) {
         const cloud = 15 * broad + 7.5 * knead + 2.7 * drag + 5.3 * reliefSample
           + press * (8.2 + 6.2 * knead) - smear * (7.8 + 5.8 * broad);
         const i = (row * size + col) * 4;
-        const fr = 252 + 0.74 * cloud - 2 * blush - 8 * rose;
-        const fg = 211 + 0.98 * cloud - 11 * blush - 43 * rose;
-        const fb = 131 + 1.40 * cloud + 37 * blush - 28 * rose;
-        pixels.data[i] = fr + (231 + stripe - fr) * red + 1.6 * grit;
-        pixels.data[i + 1] = fg + (104 + 0.57 * stripe - fg) * red + 1.5 * grit;
-        pixels.data[i + 2] = fb + (98 + 0.46 * stripe - fb) * red + 1.4 * grit;
+        // 拉丝藕片：米白藕肉，边缘一圈藕皮的浅褐色
+        const fr = 247 + 0.55 * cloud - 6 * blush - 14 * rose;
+        const fg = 238 + 0.72 * cloud - 14 * blush - 34 * rose;
+        const fb = 214 + 0.95 * cloud - 22 * blush - 52 * rose;
+        // 藕孔：一圈大小孔洞，孔壁带阴影
+        let hole = 0, holeWall = 0;
+        const holes = [[0,0,0.075],[0.42,0.10,0.095],[-0.40,0.16,0.09],[0.16,0.44,0.085],[-0.20,-0.42,0.095],[0.30,-0.38,0.082],[-0.48,-0.22,0.075],[0.55,-0.12,0.07],[-0.08,0.58,0.064]];
+        for (const [hx, hy, hr] of holes) {
+          const d = Math.hypot((x - hx) * 1.12, y - hy);
+          hole = Math.max(hole, smooth(hr, hr * 0.42, d));
+          // 孔壁：上半圈受光、下半圈阴影，凹陷感
+          const wall = smooth(hr * 1.18, hr * 0.9, d) * (1 - smooth(hr * 0.9, hr * 0.55, d));
+          holeWall = Math.max(holeWall, wall * (0.55 + 0.45 * ((y - hy) / hr)));
+        }
+        const holeShade = 1 - 0.68 * hole - 0.30 * holeWall;
+        pixels.data[i] = (fr + (176 + stripe - fr) * red) * holeShade + 1.6 * grit;
+        pixels.data[i + 1] = (fg + (142 + 0.57 * stripe - fg) * red) * holeShade + 1.5 * grit;
+        pixels.data[i + 2] = (fb + (102 + 0.46 * stripe - fb) * red) * holeShade + 1.4 * grit;
         pixels.data[i + 3] = 255;
-        heights.data[i] = 128 + 45 * reliefSample + 24 * drag + 11 * knead + 4 * grit;
+        heights.data[i] = 128 + 45 * reliefSample + 24 * drag + 11 * knead + 4 * grit - 95 * hole - 30 * holeWall;
         heights.data[i + 1] = 229 + 14 * reliefSample + 18 * knead + 10 * drag;
         heights.data[i + 2] = heights.data[i + 3] = 255;
       }
@@ -471,10 +483,10 @@ function createAppleModelKit(THREE) {
   const clayMaps = makeClayMaps();
   const clayMaterial = new THREE.MeshStandardMaterial({
     map: clayMaps.map, bumpMap: clayMaps.relief, bumpScale: 0.018,
-    roughnessMap: clayMaps.relief, roughness: 0.92, envMapIntensity: 0.52, vertexColors: true
+    roughnessMap: clayMaps.relief, roughness: 0.55, envMapIntensity: 0.52, vertexColors: true
   });
   const seedMaterial = new THREE.MeshPhysicalMaterial({
-    color: '#582d18', vertexColors: true, roughness: 0.24, clearcoat: 0.58,
+    color: '#cbb894', vertexColors: true, roughness: 0.24, clearcoat: 0.58,
     clearcoatRoughness: 0.13, envMapIntensity: 0.57
   });
 
@@ -698,7 +710,7 @@ function createAppleModelKit(THREE) {
     const roll = Math.exp(-((r - crest) ** 2) / 0.00128);
     const puddle = 0.028 + 0.009 * Math.sin(3 * a + 0.8) + 0.005 * Math.sin(13 * a + variant);
     const sweep = Math.sin(6.3 * u + 2.1 * v + 0.62 * Math.sin(6 * v));
-    const seedCollar = r < 0.38 ? -0.62 * pipSeat(u, v, pipLayout(variant)) : 0;
+    const seedCollar = 0; // 藕孔是凹孔，不再放凸起的籽
     return faceZ(u, v, variant) + 0.0025 + roll * puddle + 0.0046 * sweep + seedCollar;
   }
 
@@ -856,14 +868,14 @@ function createAppleModelKit(THREE) {
       const hub = ((width * u - hubX) ** 2 + (depth * v - hubY) ** 2) / 0.053;
       // Clay pushed up between the pips hides their flat bellies and pointed ends.
       const packedClay = 0.0115 * Math.exp(-hub * hub);
-      return faceZ(u, v, variant) - 0.032 + packedClay + 0.76 * pipSeat(u, v, layout);
+      return faceZ(u, v, variant) - 0.032 + packedClay;
     }
     function flesh(u, v) {
       const [x, y] = outline(u, v, variant), e = 0.0015;
       const nx = (clayZ(u - e, v) - clayZ(u + e, v)) / (2 * width * e);
       const ny = (clayZ(u, v - e) - clayZ(u, v + e)) / (2 * depth * e);
       const id = b.vertex(x, y, clayZ(u, v), nx, ny, 1, u, v, 1, -1);
-      shades[id] = pipSeat(u, v, layout, true);
+      shades[id] = 0;
       return id;
     }
     const cu = hubX / width, cv = hubY / depth, center = flesh(cu, cv);
@@ -1080,22 +1092,7 @@ function createAppleModelKit(THREE) {
     const group = new THREE.Group();
     group.scale.copy(scale);
     group.add(clay.mesh, wax.mesh);
-    const pips = pipLayout(variant).map(({angle, length, breadth, x, y, baseX, baseY}, i) => {
-      const cx = baseX + x * 0.118 * length, cy = baseY + y * 0.118 * length;
-      const u = cx / width, v = cy / depth, e = 0.003;
-      const gx = (faceZ(u + e, v, variant) - faceZ(u - e, v, variant)) / (2 * e * width);
-      const gy = (faceZ(u, v + e, variant) - faceZ(u, v - e, variant)) / (2 * e * depth);
-      const pitch = gx * x + gy * y, roll = gx * y - gy * x;
-      const mesh = new THREE.Mesh(pipGeometry, seedMaterial);
-      mesh.name = '藕孔塞 ' + (i + 1);
-      mesh.rotation.set(Math.atan(pitch), -Math.atan(roll), angle - Math.PI / 2, 'ZXY');
-      mesh.scale.set(breadth, length, 0.92 * breadth);
-      mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
-      const z = faceZ(u, v, variant) - pitch * 0.118 * length - 0.039;
-      mesh.position.set(baseX, baseY, z);
-      return {mesh, baseX, baseY, z, x, y, pitch, roll,angle:mesh.rotation.z,
-        binding:field.bind(cx,cy),seat:field.bind(baseX,baseY)};
-    });
+    const pips = []; // 藕片没有籽，孔靠贴图凹陷呈现
     return {group, cells, shell: wax.mesh, core: clay.mesh, restingRim: wax.restingRim,
       update(squash) {
         const hadShadows = wax.brokenCount > 0;
