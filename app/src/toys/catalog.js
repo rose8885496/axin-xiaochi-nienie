@@ -24,14 +24,13 @@ function snackShape(kind) {
       const q=1-0.10*Math.max(0,z); X*=q; Y*=q;
     } else if(kind==='chicken'){
       // Drumstick silhouette: a plump thigh tapering into a narrow bone end.
-      const meat=0.16+0.88*Math.exp(-Math.pow((x+0.30)/0.58,2));
-      const neck=Math.exp(-Math.pow((x-0.60)/0.22,2));
-      const tip=Math.exp(-Math.pow((x-0.91)/0.13,2));
-      X=x*1.22-0.06*Math.exp(-Math.pow((x+0.28)/0.4,2));
-      Y=y*(meat+0.035*tip);
-      Z=z*(meat+0.035*tip)+0.045*Math.sin(x*3);
-      Y+=Math.sign(y||1)*0.035*tip;
-      Z+=0.025*neck;
+      const thigh=0.10+0.92*Math.exp(-Math.pow((x+0.34)/0.52,2));
+      const shaft=0.10+0.08*Math.exp(-Math.pow((x-0.67)/0.22,2));
+      const boneHead=Math.exp(-Math.pow((x-0.91)/0.095,2));
+      X=x*1.18-0.05*Math.exp(-Math.pow((x+0.30)/0.36,2));
+      const cross=thigh*(1-Math.max(0,x)*0.30)+shaft*Math.max(0,x);
+      Y=y*cross+Math.sign(y||1)*0.075*boneHead;
+      Z=z*cross+0.035*Math.sin(x*3)+0.035*boneHead;
     } else if(kind==='milk'){
       const p=0.48;
       X=Math.sign(x)*Math.pow(Math.abs(x),p)*0.88;
@@ -120,8 +119,8 @@ function makeSnackToy(name, kind, colours, background, juice, hardness) {
     name,label:name,background,resetLabel:'再来一份',
     help:name+'：用摄像头手势、鼠标或手指按压。慢慢挤压会产生局部凹陷，持续用力会让外层逐步开裂，松开后软芯自然回弹。',
     bag:false,displayScale:1.0,shape:snackShape(kind),draw:drawSnack(kind,base,accent,detail),
-    shell:{thickness:kind==='chicken'?.034:undefined,rough:hardness<.4?.25:.42,coat:hardness<.4?.62:.38,coatRough:.25,edge:[.98,.88,.72],edgeAmt:.38,speck:.025,grain:.8},
-    sound:kind==='chicken'?{crunch:1.85,squish:.28,crinkle:.72,pitch:1.28,impact:1.25}:kind==='mochi'?{crunch:.38,squish:1.65,crinkle:.25,pitch:.82,impact:.7}:kind==='jelly'?{crunch:.22,squish:1.35,crinkle:.18,pitch:.72,impact:.55}:kind==='croissant'?{crunch:1.5,squish:.42,crinkle:.55,pitch:1.12,impact:1.1}:{crunch:1,squish:1,crinkle:1,pitch:1,impact:1},
+    shell:{thickness:kind==='chicken'?.026:undefined,rough:hardness<.4?.25:.42,coat:hardness<.4?.62:.38,coatRough:.25,edge:[.98,.88,.72],edgeAmt:.38,speck:.025,grain:.8},
+    sound:kind==='chicken'?{kind:'chicken',crunch:1.85,squish:.28,crinkle:.72,pitch:1.28,impact:1.25}:kind==='mochi'?{kind:'mochi',crunch:.38,squish:1.65,crinkle:.25,pitch:.82,impact:.7}:kind==='jelly'?{kind:'jelly',crunch:.22,squish:1.35,crinkle:.18,pitch:.72,impact:.55}:kind==='croissant'?{kind:'croissant',crunch:1.5,squish:.42,crinkle:.55,pitch:1.12,impact:1.1}:{kind:'default',crunch:1,squish:1,crinkle:1,pitch:1,impact:1},
     core,coreSheen:'#FFF0DF',chip:[accent,detail],crumb:[detail,base],
     juice:{word:'爆浆',color:accent,core:juice,size:[.016,.04],drip:[.22,.55]},
     hardness,flex:kind==='chicken'?.045:hardness<.35?.045:.075,pressDepth:kind==='chicken'?.24:.28
