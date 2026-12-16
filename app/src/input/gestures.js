@@ -100,15 +100,15 @@ function createGestureInput({THREE, camera, fingers, getModel, getToy, soft, fee
     for(const sd of ['R','L']){const h=HANDS[sd];h.on=false;h.st='idle';h.arm=0;h.armFist=false;releaseHand(h);}
     $('#preview').hidden=true;$('#camBtn').textContent='打开摄像头';$('#recBtn').hidden=true;
   }
-  $('#goBtn').addEventListener('click',startCam);
-  $('#mouseBtn').addEventListener('click',()=>{$('#start').hidden=true;});
+  window.__camReady=true;window.__bindTap($('#goBtn'),startCam);
+  window.__bindTap($('#mouseBtn'),()=>{$('#start').hidden=true;});
   // 手机上：没有空格键和鼠标，开场说明换成手机的说法；手机要立起来，两只手才能都空出来
   if(isCoarse){
     $('#mouseBtn').textContent='先用手指试试';
     $('#start').querySelector('p').textContent='把手机立起来，前置摄像头对着你。先握一下拳再张开，把它拿起来；之后它一直握在你手里：四根手指在后面托着，拇指在前面，慢慢握紧就是在捏。';
   }
-  $('#camBtn').addEventListener('click',()=>{if(camOn){stopCam();syncCamClasses();}else startCam();});
-  $('#skelBtn').addEventListener('click',()=>{
+  window.__bindTap($('#camBtn'),()=>{if(camOn){stopCam();syncCamClasses();}else startCam();});
+  window.__bindTap($('#skelBtn'),()=>{
     skelOn=!skelOn;const b=$('#skelBtn');b.textContent=skelOn?'骨架 开':'骨架 关';b.setAttribute('aria-pressed',String(skelOn));
     $('#preview').hidden=!skelOn||!camOn;fitPreview();
   });
