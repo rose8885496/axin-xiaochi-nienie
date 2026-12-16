@@ -16,7 +16,13 @@
     background:radial-gradient(120% 90% at 50% 20%, #fff6fb 0%, #fbe3f1 38%, #e3dcff 100%);
     user-select:none; -webkit-user-select:none;
   }
-  canvas#stage { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab; }
+  canvas#stage { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab; will-change:transform; }
+  .ripple { position:fixed; z-index:8; border-radius:50%; pointer-events:none;
+            border:3px solid rgba(255,255,255,.95); box-shadow:0 0 0 2px rgba(224,82,122,.35), inset 0 0 18px rgba(255,255,255,.55);
+            transform:translate(-50%,-50%) scale(.35); opacity:.95; }
+  #flash { position:fixed; inset:0; z-index:7; pointer-events:none; opacity:0;
+           background:radial-gradient(90% 70% at 50% 46%, rgba(255,255,255,0) 55%, rgba(255,190,205,.55) 100%); }
+  #hapticWrap { position:fixed; left:-60px; top:-60px; width:40px; height:40px; opacity:0; pointer-events:none; }
   .glass { background:var(--pill); border:1px solid var(--line); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
            box-shadow:0 8px 28px rgba(150,110,170,.16); }
   header { position:fixed; left:112px; top:14px; pointer-events:none; }
@@ -100,6 +106,8 @@
 </head>
 <body>
 <canvas id="stage"></canvas>
+<div id="flash"></div>
+<label id="hapticWrap" aria-hidden="true"><input type="checkbox" id="haptic" switch></label>
 
 <button id="back" class="pillbtn glass">‹ 全部捏捏</button>
 <button id="cleanExit" aria-label="显示按钮"></button>
@@ -214,13 +222,57 @@ const FEELS = {
 };
 const TOOLS = {
   // rate = 按下去的速度（越小阻力感越强）；grip = 指尖对表皮的抓力（1 = 捏住后能拎着肉拉扯）
-  poke:  { r: 0.17, maxDepth: 0.95, floor: 0.08, rate: 5.2, grip: 0 },   // 单指，垂直于表面戳进去
-  pinch: { r: 0.18, maxDepth: 1.00, floor: 0.06, rate: 3.0, grip: 1,     // 同一只手的两根手指呈 ∧ 形夹住一块肉
+  poke:  { r: 0.17, maxDepth: 1.05, floor: 0.08, rate: 6.2, grip: 0 },   // 单指，垂直于表面戳进去
+  pinch: { r: 0.18, maxDepth: 1.05, floor: 0.06, rate: 3.6, grip: 1,     // 同一只手的两根手指呈 ∧ 形夹住一块肉
            spread: 0.66, sink: 0.52, hand: 1.9 },
   palm:  { r: 1.75, keep: 0.38, floor: 0, rate: 1.25, grip: 0, plate: true },   // 平板从上往下压，越压越吃力
 };
 const SUBSTEPS = 6, GRAVITY = 6, K_ANCHOR = 150, FINGER_SPEED = 9;
 const coarse = matchMedia('(pointer: coarse)').matches;
+// ── 反馈层：捏下去要有“一下一下”的实感。iPhone 网页没有震动接口，
+//    用 iOS 触感开关试着触发系统触感，再用画面轻震+波纹+声音瞬态补齐 ──
+let fbX = innerWidth / 2, fbY = innerHeight / 2, fbLast = 0, fbHap = 0;
+addEventListener('pointerdown', e => { fbX = e.clientX; fbY = e.clientY; }, { capture: true, passive: true });
+addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') { fbX = e.clientX; fbY = e.clientY; } }, { capture: true, passive: true });
+window.axinFeedback = (kind) => {
+  const now = performance.now();
+  const gap = kind === 'snap' ? 90 : kind === 'press' ? 120 : 70;
+  if (now - fbLast < gap && kind !== 'snap') return;
+  fbLast = now;
+  if (navigator.vibrate) navigator.vibrate(kind === 'snap' ? [26, 34, 20] : kind === 'press' ? 12 : kind === 'crack' ? 9 : 6);
+  if (now - fbHap > 65) {                       // iOS 触感开关：拨动一下，系统给一下触感（能触发多少看系统）
+    fbHap = now;
+    const h = document.getElementById('haptic');
+    if (h) { try { h.click(); } catch (e) {} }
+  }
+  const cv = document.getElementById('stage');
+  if (cv && cv.animate) {
+    const a = kind === 'snap' ? 4.5 : kind === 'press' ? 1.6 : 2.2;
+    const dx = (Math.random() - 0.5) * 2 * a, dy = (Math.random() - 0.5) * 2 * a * 0.7;
+    cv.animate([
+      { transform: 'translate(0,0) scale(1)' },
+      { transform: `translate(${dx}px,${dy}px) scale(${kind === 'snap' ? 1.012 : 1.005})` },
+      { transform: `translate(${-dx * 0.55}px,${-dy * 0.55}px) scale(1)` },
+      { transform: 'translate(0,0) scale(1)' },
+    ], { duration: kind === 'snap' ? 190 : 130, easing: 'ease-out' });
+  }
+  if (kind === 'press' || kind === 'snap') {
+    const r = document.createElement('div');
+    r.className = 'ripple';
+    const size = kind === 'snap' ? 150 : 92;
+    r.style.cssText = `left:${fbX}px;top:${fbY}px;width:${size}px;height:${size}px`;
+    document.body.appendChild(r);
+    if (r.animate) r.animate([
+      { transform: 'translate(-50%,-50%) scale(.35)', opacity: .95 },
+      { transform: 'translate(-50%,-50%) scale(1.25)', opacity: 0 },
+    ], { duration: kind === 'snap' ? 460 : 340, easing: 'ease-out' });
+    setTimeout(() => r.remove(), 520);
+  }
+  if (kind === 'snap') {
+    const f = document.getElementById('flash');
+    if (f && f.animate) f.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
+  }
+};
 let feel = FEELS.bouncy, feelName = 'bouncy', toyName = 'cake', tool = 'poke';
 
 /* ───────────────────────── 渲染基础 ───────────────────────── */
@@ -856,7 +908,7 @@ function onDown(e) {
   }
   canvas.style.cursor = 'grabbing';
   squeezeCount++;
-  navigator.vibrate?.(8);
+  window.axinFeedback && window.axinFeedback('press');
   sfx.pan = (e.clientX / innerWidth) * 2 - 1;
   const snd = TOYS[toyName].sound;
   fluid || snd === 'gel' ? sfx.slimePress() : TOYS[toyName].bag ? (sfx.rustle(), TOYS[toyName].wax && sfx.knock()) : TOYS[toyName].wax || snd === 'crisp' ? sfx.knock() : snd === 'fizz' || snd === 'sponge' ? sfx.wake() : sfx.press();          // 黏土按下去没声音，声音都来自蜡壳开裂
@@ -872,6 +924,7 @@ function onMove(e) {
 function onUp(e) {
   const touch = touches.get(e.pointerId);
   if (!touch) return;
+  window.axinFeedback && window.axinFeedback('release');
   for (const f of touch.list) { scene.remove(f.mesh); fingers.splice(fingers.indexOf(f), 1); }
   touches.delete(e.pointerId);
   if (!touches.size) { controls.enabled = true; canvas.style.cursor = 'grab'; }
@@ -997,7 +1050,7 @@ const sfx = (() => {
   }
   function knockLayer() {           // 手指落上去先敲壳：哒、哒两下，带一点闷响，亮度随材质
     const P = prof();
-    noiseHit(0.045, 'bandpass', (2500 + Math.random() * 700) * P.freq, 3.5, 0.17);
+    noiseHit(0.045, 'bandpass', (2500 + Math.random() * 700) * P.freq, 3.5, 0.25);
     noiseHit(0.04, 'bandpass', (1750 + Math.random() * 500) * P.freq, 3, 0.12, 0.055);
     noiseHit(0.1, 'lowpass', 380, 0.8, 0.15 * P.deep);
   }
@@ -1006,7 +1059,7 @@ const sfx = (() => {
     noiseHit(0.16, 'bandpass', 2600 + Math.random() * 1200, 1.1, 0.07, 0.03);
   }
   function deepLayer(snapped) {     // 闷底：裂开那一下的重量感，太脆会假，靠它压住
-    noiseHit(snapped ? 0.26 : 0.14, 'lowpass', snapped ? 320 : 460, 0.7, (snapped ? 0.36 : 0.18) * prof().deep, 0, 125);
+    noiseHit(snapped ? 0.26 : 0.14, 'lowpass', snapped ? 320 : 460, 0.7, (snapped ? 0.48 : 0.24) * prof().deep, 0, 125);
     if (snapped && navigator.vibrate && ctx.currentTime - lastVib > 0.12) { lastVib = ctx.currentTime; navigator.vibrate(14); }
   }
   function bubble(at, f, dur, vol, rise) {
@@ -1081,6 +1134,7 @@ const sfx = (() => {
     },
     crack(count, snapped) {             // 蜡壳开裂：几下很短的高频“咔”，掉壳时更响一点
       if (!on || !ctx) return;
+      if (window.axinFeedback) window.axinFeedback(snapped ? 'snap' : 'crack');
       if (snapped || count >= 3) { deepLayer(snapped); if (prof().juicy && snapped) squelch(true, 0.55 * prof().juicy, 0.02); }
       if (kit === 'soap' && bufs.soap) {                // 肥皂：一粒粒碎开的碎响，很短、很密（粉珠 / 蓝珠 / 积木用的是下面原来合成的声音）
         const t = ctx.currentTime; if (t - lastGrain < 0.03) return; lastGrain = t;
