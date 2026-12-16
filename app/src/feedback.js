@@ -85,12 +85,12 @@ function createToyFeedback(fingers, onMute) {
     const n=2+(Math.random()*4|0);for(let i=0;i<n;i++)tone(t+rand(0.01,0.12),rand(0.02,0.045),'sine',rand(260,480),rand(700,1400),0.05*k,0.003);}
 
   const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  const canVibrate=typeof navigator.vibrate==='function'||isIOS;
-  const hapLabel=$('#hap');let hapFree=0,lastTouch=-1e9,hapOn=true;
+  const canVibrate=typeof navigator.vibrate==='function'; // iPhone/iPad Safari 没有网页震动 API，不假装能震
+  const hapLabel=$('#hap');let hapFree=0,lastTouch=-1e9,lastGesture=-1e9,hapOn=true;
   try{if(localStorage.getItem('cuipi-hap')==='off')hapOn=false;}catch(e){}
   function touching(){
     for(const f of fingers.values())if(f.touch)return true;
-    return performance.now()-lastTouch<250;   // 刚松手那一下裂的，也算
+    return performance.now()-lastTouch<250||performance.now()-lastGesture<350; // 手指或摄像头手势正在捏都算
   }
   function haptic(kind,k){
     if(!hapOn||!touching())return;
@@ -100,7 +100,7 @@ function createToyFeedback(fingers, onMute) {
       const pat=kind==='burst'?[40,30,70]:kind==='juice'?[18,24,34]:kind==='crush'?[26,40,18]:Math.round(15+9*clamp(k,0,1));
       hapFree=n+(Array.isArray(pat)?pat.reduce((a,b)=>a+b,0):pat)+45;   // 上一下震完、再隔一小会才震下一下
       try{navigator.vibrate(pat);}catch(e){}
-    }else if(isIOS&&hapLabel){hapFree=n+70;try{hapLabel.click();}catch(e){}}
+    }
   }
 
   let crackAcc=0,crushAcc=0,lastCr=0,lastCu=0,lastTk=0,lastSq=0;
@@ -117,6 +117,22 @@ function createToyFeedback(fingers, onMute) {
     ev.cracks=ev.crush=ev.land=ev.ticks=ev.squish=0;
   }
 
+  let gestureSndT=0,gestureAcc=0;
+  // 摄像头 ASMR：按得越深、握得越快，脆响/沙沙/闷压声越密越大；慢慢松开只有轻微回弹声。
+  function gesturePress(depth,vel){
+    lastGesture=performance.now();
+    if(!okA())return;
+    const d=clamp(depth,0,1),v=clamp(Math.abs(vel||0),0,2.5);
+    gestureAcc+=Math.max(0,vel||0)*0.9+d*0.012;
+    const t=performance.now();
+    if(gestureAcc>0.16&&t-gestureSndT>70){
+      const k=clamp(0.25+d*0.75+v*0.25,0.2,1.4);
+      if(d>0.45)sCrack(k);else sCrinkle(k);
+      if(d>0.65)sSquish(Math.min(1,k));
+      gestureAcc=0;gestureSndT=t;
+    }
+    if(d>0.55&&vel>0.7)haptic('crack',d);
+  }
   function sPick(){if(!okA())return;const t=actx.currentTime+0.002;tone(t,0.08,'sine',560,840,0.06,0.006);}
 
   const soundBtn=$('#soundBtn');
@@ -148,6 +164,8 @@ function createToyFeedback(fingers, onMute) {
     if(master)master.gain.value=soundOn?0.9:0;renderSound();
   });
   renderSound();
+  const vibNote=$('#vibrateNote');
+  if(vibNote)vibNote.textContent=isIOS?'提醒：iPhone / iPad 的 Safari 不给网页震动，所以手势捏的时候只有声音和画面反馈，不会假装震动。':(canVibrate?'这台设备支持网页震动，捏裂时会同步震一下。':'这台浏览器不支持网页震动，捏的时候只有声音和画面反馈。');
   // 震动开关：只在能震的手机上出现，记在这个浏览器里
   const hapBtn=$('#hapBtn');
   function renderHap(){hapBtn.textContent=hapOn?'震动 开':'震动 关';hapBtn.setAttribute('aria-pressed',String(hapOn));}
@@ -159,7 +177,7 @@ function createToyFeedback(fingers, onMute) {
   });
 
   return {
-    unlock: audio, pick: sPick, snap: sSnap, crush: sCrush, splash: sSplash, squish: sSquish, crinkle: sCrinkle,
+    unlock: audio, pick: sPick, gesturePress, canVibrate, isIOS, snap: sSnap, crush: sCrush, splash: sSplash, squish: sSquish, crinkle: sCrinkle,
     vibrate: haptic, flush: flushEvents,
     touchEnded() { lastTouch = performance.now(); },
     output() { return okA() ? {context: actx, output: master} : null; }

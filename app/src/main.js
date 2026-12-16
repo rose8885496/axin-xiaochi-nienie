@@ -135,7 +135,7 @@ function startSqueezeGame(THREE, RoomEnvironment) {
     $('#resetBtn').textContent = toy.resetLabel;
     $('#startP2').textContent = toy.help;
     rollButton.textContent = toy.mold ? '压回整块' : '揉圆';
-    if (toyId !== 'tomato' && !$('#goBtn').disabled) $('#start').hidden = true;
+    // 手势优先：换造型不自动关开场页，用户选了摄像头/手指才关。
     document.documentElement.style.setProperty('--bg', toy.background);
     scene.background.set(toy.background);
     renderer.toneMappingExposure = toy.twistWrap ? 1.26 : 1.05;
