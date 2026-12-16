@@ -7,7 +7,7 @@ function createToyFeedback(fingers, onMute) {
   const PITCH = 1.18;
   const isCoarse = matchMedia('(pointer: coarse)').matches;
   let actx=null,master=null,noiseBuf=null,soundOn=true;
-  let toySound={crunch:1,squish:1,crinkle:1,pitch:1,impact:1};
+  let toySound={kind:'default',crunch:1,squish:1,crinkle:1,pitch:1,impact:1};
   try{if(localStorage.getItem('cuipi-sound')==='off')soundOn=false;}catch(e){}
   function audio(){
     if(actx){if(actx.state!=='running'){try{actx.resume();}catch(e){}}return;}
@@ -80,6 +80,30 @@ function createToyFeedback(fingers, onMute) {
     const n=4+(Math.random()*6|0);let tt=t;
     for(let i=0;i<n;i++){noiseHit(tt,rand(0.002,0.007),'highpass',rand(2500,6500),0,0.7,rand(0.025,0.07)*k);tt+=rand(0.004,0.025);}
     noiseHit(t,rand(0.05,0.09),'bandpass',rand(2800,4200),0,0.6,0.035*k,0.01);}
+  // Per-snack signature sounds: each profile has a different transient envelope and frequency character.
+  function sChickenCrunch(k){
+    if(!okA())return;const t=actx.currentTime+0.001;
+    // brittle fried crust: sharp crack, dense flakes, then a short dry low crunch
+    noiseHit(t,0.012,'highpass',6200*toySound.pitch,0,0.8,0.72*k,0.0007);
+    noiseHit(t+0.003,0.038,'bandpass',2800*toySound.pitch,900,1.5,0.58*k,0.001);
+    for(let i=0;i<13;i++){
+      const at=t+0.006+i*rand(0.003,0.009);
+      noiseHit(at,rand(0.003,0.011),'highpass',rand(3600,8500)*toySound.pitch,0,0.8,rand(0.16,0.34)*k,0.0005);
+    }
+    noiseHit(t+0.004,0.075,'lowpass',520,130,0.8,0.28*k,0.003);
+  }
+  function sStickyMochi(k){
+    if(!okA())return;const t=actx.currentTime+0.002;
+    noiseHit(t,0.13,'lowpass',rand(360,520),130,0.9,0.34*k,0.012);
+    tone(t+0.012,0.12,'sine',rand(190,250),rand(95,125),0.16*k,0.012);
+    tone(t+0.07,0.08,'triangle',rand(420,520),rand(260,330),0.045*k,0.01);
+  }
+  function sJellyBoing(k){
+    if(!okA())return;const t=actx.currentTime+0.002;
+    tone(t,0.16,'sine',rand(210,260),rand(115,145),0.20*k,0.008);
+    tone(t+0.018,0.12,'sine',rand(620,760),rand(360,440),0.055*k,0.006);
+    for(let i=0;i<3;i++)tone(t+0.035+i*0.045,0.035,'sine',rand(780,1100),rand(420,620),0.035*k,0.003);
+  }
   function sSplash(k){if(!okA())return;const t=actx.currentTime+0.002;   // 爆汁：湿乎乎的“噗滋”+ 几个小气泡
     noiseHit(t,0.11,'lowpass',1600,260,1.1,0.42*k,0.003);
     noiseHit(t+0.005,0.05,'bandpass',rand(600,900),0,2.2,0.25*k);
@@ -108,7 +132,7 @@ function createToyFeedback(fingers, onMute) {
   function flushEvents(ev){
     const t=performance.now();
     crackAcc+=ev.cracks;crushAcc+=ev.crush;
-    if(crackAcc&&t-lastCr>55){sCrack(Math.min(1.4,0.55+crackAcc*0.22));crackAcc=0;lastCr=t;}
+    if(crackAcc&&t-lastCr>55){const k=Math.min(1.4,0.55+crackAcc*0.22);if(toySound.kind==='chicken')sChickenCrunch(k);else if(toySound.kind==='mochi')sStickyMochi(k);else if(toySound.kind==='jelly')sJellyBoing(k);else sCrack(k);crackAcc=0;lastCr=t;}
     if(crushAcc&&t-lastCu>70){sCrush(Math.min(1.5,0.8+crushAcc*0.3));crushAcc=0;lastCu=t;}
     // 同一帧同时开裂和压碎时，优先用压碎的震动。
     if(ev.crush)haptic('crush');else if(ev.cracks)haptic('crack',(ev.cracks-1)/3);
@@ -128,8 +152,10 @@ function createToyFeedback(fingers, onMute) {
     const t=performance.now();
     if(gestureAcc>0.16&&t-gestureSndT>70){
       const k=clamp(0.25+d*0.75+v*0.25,0.2,1.4);
-      if(d>0.45)sCrack(k);else sCrinkle(k);
-      if(d>0.65)sSquish(Math.min(1,k));
+      if(toySound.kind==='chicken')sChickenCrunch(k);
+      else if(toySound.kind==='mochi')sStickyMochi(k);
+      else if(toySound.kind==='jelly')sJellyBoing(k);
+      else {if(d>0.45)sCrack(k);else sCrinkle(k);if(d>0.65)sSquish(Math.min(1,k));}
       gestureAcc=0;gestureSndT=t;
     }
     if(d>0.55&&vel>0.7)haptic('crack',d);
