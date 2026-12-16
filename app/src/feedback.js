@@ -7,6 +7,7 @@ function createToyFeedback(fingers, onMute) {
   const PITCH = 1.18;
   const isCoarse = matchMedia('(pointer: coarse)').matches;
   let actx=null,master=null,noiseBuf=null,soundOn=true;
+  let toySound={crunch:1,squish:1,crinkle:1,pitch:1,impact:1};
   try{if(localStorage.getItem('cuipi-sound')==='off')soundOn=false;}catch(e){}
   function audio(){
     if(actx){if(actx.state!=='running'){try{actx.resume();}catch(e){}}return;}
@@ -46,9 +47,9 @@ function createToyFeedback(fingers, onMute) {
     g.gain.exponentialRampToValueAtTime(gain,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+a+dur);
     o.connect(g);g.connect(master);o.start(t);o.stop(t+a+dur+0.05);
   }
-  function sTick(){if(!okA())return;noiseHit(actx.currentTime+0.001,rand(0.003,0.009),'bandpass',rand(3200,7800)*PITCH,0,1,rand(0.05,0.13));}
+  function sTick(){if(!okA())return;noiseHit(actx.currentTime+0.001,rand(0.003,0.009),'bandpass',rand(3200,7800)*PITCH*toySound.pitch,0,1,rand(0.05,0.13));}
   function sCrack(k){
-    if(!okA())return;const t=actx.currentTime+0.002;
+    if(!okA())return;k*=toySound.crunch;const t=actx.currentTime+0.002;
     const n=2+Math.round(k*3+Math.random()*2);let tt=t;
     for(let i=0;i<n;i++){noiseHit(tt,rand(0.006,0.02),'bandpass',rand(2600,5600)*PITCH,0,rand(0.8,1.8),rand(0.25,0.55)*k);tt+=rand(0.003,0.014);}
     noiseHit(t,0.03,'bandpass',1100*PITCH,0,1.4,0.25*k);
@@ -65,7 +66,7 @@ function createToyFeedback(fingers, onMute) {
     }
   }
   function sCrush(k){
-    if(!okA())return;const t=actx.currentTime+0.002;
+    if(!okA())return;k*=toySound.impact;const t=actx.currentTime+0.002;
     noiseHit(t,0.06,'bandpass',1500*PITCH,0,1.6,0.55*k);noiseHit(t,0.02,'highpass',4200*PITCH,0,0.7,0.4*k);
     let tt=t+0.006;
     for(let i=0;i<9;i++){noiseHit(tt,rand(0.004,0.014),'bandpass',rand(2400,7200)*PITCH,0,1.1,rand(0.12,0.32)*k);tt+=rand(0.005,0.018);}
@@ -73,9 +74,9 @@ function createToyFeedback(fingers, onMute) {
   }
   function sLand(k){if(!okA())return;const t=actx.currentTime+0.002;
     noiseHit(t,0.012,'bandpass',rand(2600,4200)*PITCH,0,1.3,0.22*k);noiseHit(t,0.03,'lowpass',900,0,0.8,0.12*k);}
-  function sSquish(k){if(!okA())return;const t=actx.currentTime+0.002; // 黏土被压的闷声
+  function sSquish(k){if(!okA())return;k*=toySound.squish;const t=actx.currentTime+0.002; // 黏土被压的闷声
     noiseHit(t,rand(0.1,0.16),'lowpass',rand(450,620),190,0.8,0.32*k,0.008);tone(t,0.09,'sine',rand(120,145),75,0.12*k,0.006);}
-  function sCrinkle(k){if(!okA())return;const t=actx.currentTime+0.002;   // 塑料袋沙沙：一串很细的咔哒 + 一点嘶嘶
+  function sCrinkle(k){if(!okA())return;k*=toySound.crinkle;const t=actx.currentTime+0.002;   // 塑料袋沙沙：一串很细的咔哒 + 一点嘶嘶
     const n=4+(Math.random()*6|0);let tt=t;
     for(let i=0;i<n;i++){noiseHit(tt,rand(0.002,0.007),'highpass',rand(2500,6500),0,0.7,rand(0.025,0.07)*k);tt+=rand(0.004,0.025);}
     noiseHit(t,rand(0.05,0.09),'bandpass',rand(2800,4200),0,0.6,0.035*k,0.01);}
@@ -177,6 +178,7 @@ function createToyFeedback(fingers, onMute) {
   });
 
   return {
+    setProfile(profile) { toySound={...toySound,...(profile||{})}; },
     unlock: audio, pick: sPick, gesturePress, canVibrate, isIOS, snap: sSnap, crush: sCrush, splash: sSplash, squish: sSquish, crinkle: sCrinkle,
     vibrate: haptic, flush: flushEvents,
     touchEnded() { lastTouch = performance.now(); },
