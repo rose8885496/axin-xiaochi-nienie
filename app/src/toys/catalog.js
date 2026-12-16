@@ -35,8 +35,14 @@ function createToyCatalog() {
       help: '白蓝条纹糖纸包着的小圆柱奶糖，两端扭结。隔着糖纸从上往下按。糖壳裂开后，可以接着揉里面的奶白色奶糖，点「揉圆」又能团回去。'
     },
     osmanthus: {
-      name: '酒酿圆子', background: '#F1E4CE', resetLabel: '换一碗', dragThumb: true,
-      help: '一碗米酒酿里泡着粉白圆子，点缀枸杞。拇指对准圆子握紧，把壳捏碎；保持握紧左右挪动，就能把圆子推到一起。'
+      name: '酒酿圆子', label: '酒酿圆子', background: '#F1E4CE', resetLabel: '换一碗',
+      help: '一袋米酒酿里泡着四颗粉白圆子，点缀枸杞。按住圆子不放：先压扁，再用力脆壳裂开、酒酿汁爆出来；捏烂了点「换一碗」又能重来。画面只在你的浏览器里处理。',
+      bag: true, uvAxis: 2, camTilt: 24, displayScale: 0.82,
+      shape: shapeOsmanthus,
+      draw: drawOsmanthus,
+      shell: { rough: 0.34, coat: 0.55, coatRough: 0.28, edge: [0.99,0.93,0.80], edgeAmt: 0.4, speck: 0.02 },
+      core: '#FFF3DC', coreSheen: '#FFFEF8', chip: ['#FFF6E6','#F0D493'], crumb: ['#F6E3B4','#FFFBEE'],
+      juice: { word: '酒酿', color: '#D9A441', core: '#E3B96A', size: [0.016,0.038], drip: [0.25,0.6] }
     }
   };
 }
