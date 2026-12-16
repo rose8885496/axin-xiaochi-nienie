@@ -4,6 +4,8 @@
 
 一共六款：爆浆小笼包、脆皮五花肉、拉丝藕片、溏心茶叶蛋、经典奶糖、酒酿圆子。
 
+另有「解压专区」五样：倒奶茶（手指搅流体）、慢回弹捏捏、切年糕·拍黄瓜、拉丝芝士、撕奶茶封口膜，在开始页或顶栏「解压专区」按钮进入，各自独立子页按需加载，按钮按 iPad 手指尺寸放大（≥56px）。
+
 > 本项目是阿信的改版，基于开源项目 [AhoStudio/cuipi-nienie](https://github.com/AhoStudio/cuipi-nienie)（原作者 AhoStudio，MIT 许可证，见 `LICENSE`）。原版六款为袋装小番茄、开心果脆巧、红苹果切片、爆浆鸡蛋、小海豹奶糖、桂花酿；本改版保留其物理、手势、声音与震动玩法，只更换为街边小吃主题的外观与文案。内部代码 id 沿用原版命名。
 
 ## 快速开始
@@ -137,6 +139,16 @@ python3 assets/osmanthus/modeling/build.py
 ## 许可证
 
 本项目以 [MIT 许可证](LICENSE) 发布：可以自由使用、修改和分发，只需保留版权声明。`app/vendor/` 里的第三方组件沿用各自的许可证，见下文。
+
+## 解压专区出处
+
+五样玩法的灵感与代码来源（均为 MIT 许可证，各子页目录内保留 LICENSE，站内 `app/credits.html` 有汇总）：
+
+- 倒奶茶：灵感来自 [PavelDoGreat/WebGL-Fluid-Simulation](https://github.com/PavelDoGreat/WebGL-Fluid-Simulation)，本页为原创 WebGL 流体实现，未复制上游代码。
+- 慢回弹捏捏：灵感来自 [Daniele-Cangi/squishy-lab](https://github.com/Daniele-Cangi/squishy-lab)，本页为原创 Canvas 软体实现，未复制上游代码。
+- 切年糕·拍黄瓜：改自 [mashukui/web-games](https://github.com/mashukui/web-games)。
+- 拉丝芝士：玩法来自 [dpthinker-ai/crystal-craft-wonderland](https://github.com/dpthinker-ai/crystal-craft-wonderland) 的 slime 模块，本页为原创实现。
+- 撕奶茶封口膜：玩法来自 [CatsJuice/sticker-forge](https://github.com/CatsJuice/sticker-forge)，本页为原创 Canvas 实现。
 
 ## 第三方组件
 
