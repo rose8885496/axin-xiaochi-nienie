@@ -81,14 +81,11 @@ function startSqueezeGame(THREE, RoomEnvironment) {
   // 破坏模式：报废判定 + 碎片弹飞落地（单 InstancedMesh，上限 56 片）
   const tracker = createCrushTracker();
   const debris = createDebris(THREE);
-  const againButton = $('#againBtn'), wreckToast = $('#wreckToast');
-  const chargeHud = $('#chargeHud'), chargeTitle = $('#chargeTitle'),
-        chargeText = $('#chargeText'), chargeMeter = $('#chargeMeter'), comboEl = $('#combo');
+  const againButton = $('#againBtn');
   // 抓爆爽感状态：蓄力窗口 / 连击 / 已捏碎计数 / 推镜震屏
   const comboTracker = createComboTracker(2400);
   let wreckedCount = 0, chargeStart = 0, burstArmed = true, lastBurstAt = -1e9;
   let tapTimes = [], punch = 0, baseZoom = 0, comboHideAt = 0;
-  const STAGE_NAMES = ['', '裂壳了！接着揉', '爆浆了！流心淌出来了', '揉烂了！碎片留一地'];
   const STAGE_DEBRIS = [0, 10, 18, 30]; // 三段碎片量：裂壳8~12 / 爆浆18 / 报废爆发30
   // 背景一桌同款库存（程序化虚化圆点，不加模型）：换款按壳色重画
   const stockCanvas = document.createElement('canvas'); stockCanvas.width = stockCanvas.height = 512;
@@ -137,9 +134,8 @@ function startSqueezeGame(THREE, RoomEnvironment) {
     tracker.reset();
     debris.clear();
     chargeStart = 0; burstArmed = true; tapTimes = [];
-    chargeHud.hidden = true; gestures.setHudOverride(null);
+    gestures.setHudOverride(null);
     againButton.hidden = true;
-    wreckToast.hidden = true;
     prevFingerPos.clear();
     feedback.setStage(0, false);
     if (model === appleStack) {
@@ -246,7 +242,7 @@ function startSqueezeGame(THREE, RoomEnvironment) {
       seen.add(id);
       const prev = prevFingerPos.get(id);
       if (!prev) {
-        if (model !== soft) bagCrk += 0.2; // 手指/手势一落袋面就沙沙
+        if (model !== soft) bagCrk += 0.55; // 落指即响
         if (!tracker.wrecked && tracker.damage < 0.85) events.knock = Math.max(events.knock, 0.75);
         if (!f.virt) tapTimes.push(now); // 手指快速连点模拟抓爆
       } else if (typeof f.sqx === 'number') {
@@ -270,10 +266,10 @@ function startSqueezeGame(THREE, RoomEnvironment) {
         depth = Math.max(depth, f.p || 0);
         if (typeof f.sqx === 'number') pan = Math.max(-0.85, Math.min(0.85, f.sqx / 1.3));
       }
-      if (rub > 0 || depth > 0.05) bagCrk += dt * (1.2 + depth * 3.2) + rub * dt * 2.5;
-      const interval = 95 - 57 * Math.min(1, depth);
-      if (bagCrk > 0.16 && now - bagCrkT > interval && depth > 0.03) {
-        feedback.crinkle(Math.min(1.15, 0.32 + depth * 0.65), pan); bagCrk = 0; bagCrkT = now;
+      if (rub > 0 || depth > 0.03) bagCrk += dt * (2.0 + depth * 4.6) + rub * dt * 3.6;
+      const interval = 68 - 40 * Math.min(1, depth);
+      if (bagCrk > 0.10 && now - bagCrkT > interval && depth > 0.02) {
+        feedback.crinkle(Math.min(1.25, 0.40 + depth * 0.7), pan); bagCrk = 0; bagCrkT = now;
       }
       const stretching = model.stretching || gestures.gripState().stretch > 0.08;
       if ((stretching || depth > 0.82) && now - bagTensionT > 460) {
@@ -345,36 +341,18 @@ function startSqueezeGame(THREE, RoomEnvironment) {
       if (result.stageUp === 1) feedback.crush(1.1);
       if (result.stageUp === 2 && juiceColor) feedback.splash(1.25 * (burstMul || 1));
       punch = Math.max(punch, 0.7);
-      wreckToast.textContent = STAGE_NAMES[result.stageUp];
-      wreckToast.hidden = false;
       redraw = true;
     }
     if (result.justWrecked) {
       // 报废：本体保持破碎塌陷不自动恢复，大号「再来一个」+ 已捏碎计数 + 连击
       wreckedCount++;
       const combo = comboTracker.hit(now);
-      againButton.textContent = '再来一个 · 已捏碎 ' + wreckedCount + ' 个';
+      againButton.textContent = '再来一个';
       againButton.hidden = false;
-      if (combo >= 2) {
-        comboEl.textContent = '连击 x' + combo + '！';
-        comboEl.hidden = false; comboHideAt = now + 2400;
-      }
       feedback.snap(2); feedback.vibrate('burst');
       redraw = true;
     }
-    // 蓄力 HUD：摄像头模式接管手势 HUD，手指模式用 chargeHud；窗口内变红
-    if (pressing && !tracker.wrecked && chargeStart) {
-      const title = ch.inWindow ? '就是现在，抓爆！' : '蓄力中…';
-      const text = gs.camOn ? '双手一起握紧抓爆，条红时碎片爆浆翻倍'
-                            : '双指一起按或快速连点抓爆，条红时翻倍';
-      if (gs.camOn) { chargeHud.hidden = true;
-        gestures.setHudOverride({key: 'charge', title, text, meter: ch.frac, hot: ch.inWindow}); }
-      else { gestures.setHudOverride(null); chargeHud.hidden = false;
-        chargeTitle.textContent = title; chargeText.textContent = text;
-        chargeMeter.style.width = Math.round(ch.frac * 100) + '%';
-        chargeHud.classList.toggle('hot', ch.inWindow); }
-    } else { chargeHud.hidden = true; gestures.setHudOverride(null); }
-    if (comboHideAt && now > comboHideAt) { comboEl.hidden = true; comboHideAt = 0; }
+    // 捏的过程不跳任何提示字：蓄力/连击只在内部算，画面只有袋子和捏捏。
     // 推镜震屏：抓爆瞬间 zoom x1.08 + 2~4px 抖，松开/衰减拉回
     if (punch > 0.01 && baseZoom) {
       camera.zoom = baseZoom * (1 + 0.08 * punch); camera.updateProjectionMatrix();

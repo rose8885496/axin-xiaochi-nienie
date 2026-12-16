@@ -48,8 +48,8 @@ function createToyFeedback(fingers, onMute) {
   }
   const okA=()=>actx&&soundOn&&actx.state==='running';
   // 保底：一秒最多放大约 200 个小声音（一次最多攒 70 个），再多就跳过——手机的声音不会被堵死
-  let sndTok=70,sndT=0;
-  function sndBudget(){const t=actx.currentTime;sndTok=Math.min(70,sndTok+(t-sndT)*200);sndT=t;if(sndTok<1)return false;sndTok-=1;return true;}
+  let sndTok=150,sndT=0;
+  function sndBudget(){const t=actx.currentTime;sndTok=Math.min(150,sndTok+(t-sndT)*340);sndT=t;if(sndTok<1)return false;sndTok-=1;return true;}
   // 颗粒工具：间隔指数分布、响度 pow(rand,2.2) 长尾、音高 0.85~1.22 乱跳——不均匀才真。
   const expGap=mean=>-Math.log(1-Math.random())*mean;
   const grainGain=()=>Math.pow(Math.random(),2.2);
@@ -152,14 +152,14 @@ function createToyFeedback(fingers, onMute) {
   // 音量压在裂壳之下（单颗粒 <=0.07k），只当袋面存在感，不盖咔嚓。
   function sCrinkle(k,pan){if(!okA())return;k=clamp(k,0.05,1.3);const t=actx.currentTime+0.002;
     const savedPan=panX;if(typeof pan==='number')panX=clamp(pan,-0.85,0.85);
-    const n=Math.round(5+k*11+Math.random()*5);let tt=t;
+    const n=Math.round(9+k*17+Math.random()*6);let tt=t;
     for(let i=0;i<n;i++){
-      noiseHit(tt,rand(0.002,0.007),'highpass',rand(3200,8200),0,0.7,(0.018+0.052*grainGain())*k);
+      noiseHit(tt,rand(0.002,0.008),'highpass',rand(3000,8800),0,0.7,(0.028+0.078*grainGain())*k);
       if(Math.random()<0.30) // 褶皱爆点：偶尔一下更亮的折声
         noiseHit(tt,rand(0.003,0.009),'bandpass',rand(4200,9000),0,rand(1.5,3),rand(0.03,0.075)*k);
       tt+=expGap(0.016)/(0.45+k);   // 指数间隔，越深越密
     }
-    noiseHit(t,rand(0.05,0.10),'bandpass',rand(3000,4600),rand(2100,3000),0.55,0.032*k,0.01); // 嘶嘶底
+    noiseHit(t,rand(0.07,0.13),'bandpass',rand(2800,4800),rand(1900,3000),0.55,0.055*k,0.008); // 嘶嘶底：袋面贴手摩擦
     panX=savedPan;}
   // 抓爆/外拉时袋子绷紧：音调上滑的吱嘎 + 稀疏高频折声，像膜被拉到极限。
   function sBagTension(k,pan){if(!okA())return;k=clamp(k,0.1,1.2);const t=actx.currentTime+0.002;
