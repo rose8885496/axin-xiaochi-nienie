@@ -118,7 +118,7 @@ function makeSnackToy(name, kind, colours, background, juice, hardness) {
   return {
     name,label:name,background,resetLabel:'再来一份',
     help:name+'：用摄像头手势、鼠标或手指按压。慢慢挤压会产生局部凹陷，持续用力会让外层逐步开裂，松开后软芯自然回弹。',
-    bag:false,displayScale:1.0,shape:snackShape(kind),draw:drawSnack(kind,base,accent,detail),
+    bag:true,displayScale:1.0,shape:snackShape(kind),draw:drawSnack(kind,base,accent,detail),
     shell:{thickness:kind==='chicken'?.026:undefined,rough:hardness<.4?.25:.42,coat:hardness<.4?.62:.38,coatRough:.25,edge:[.98,.88,.72],edgeAmt:.38,speck:.025,grain:.8},
     sound:kind==='chicken'?{kind:'chicken',crunch:1.85,squish:.28,crinkle:.72,pitch:1.28,impact:1.25}:kind==='mochi'?{kind:'mochi',crunch:.38,squish:1.65,crinkle:.25,pitch:.82,impact:.7}:kind==='jelly'?{kind:'jelly',crunch:.22,squish:1.35,crinkle:.18,pitch:.72,impact:.55}:kind==='croissant'?{kind:'croissant',crunch:1.5,squish:.42,crinkle:.55,pitch:1.12,impact:1.1}:{kind:'default',crunch:1,squish:1,crinkle:1,pitch:1,impact:1},
     core,coreSheen:'#FFF0DF',chip:[accent,detail],crumb:[detail,base],
