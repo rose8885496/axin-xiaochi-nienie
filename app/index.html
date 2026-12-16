@@ -26,6 +26,7 @@
       <button id="hapBtn" type="button" aria-pressed="true" hidden>震动 开</button>
       <select id="toySel" aria-label="选一种小吃"></select>
       <button id="resetBtn" type="button">换一笼</button>
+      <button id="zonesBtn" type="button">解压专区</button>
     </div>
   </header>
   <footer class="bottom">
@@ -48,6 +49,27 @@
     <p id="startP2">先从爆浆小笼包开始：按住它，先整只压扁，再用力面皮就破、汤汁爆出来。摄像头画面只在你的浏览器里处理。</p>
     <div class="acts"><button id="goBtn" class="primary" type="button">打开摄像头</button><button id="mouseBtn" type="button">先用鼠标试试</button></div>
     <p class="msg" id="msg" role="status"></p>
+    <h3 class="zones-title">解压专区 · 还有五样好玩的</h3>
+    <nav class="zones-grid" aria-label="解压专区">
+      <a class="zone-card" href="zones/fluid/index.html"><strong>倒奶茶</strong><span>手指搅一搅，整杯转起来</span></a>
+      <a class="zone-card" href="zones/squishy/index.html"><strong>慢回弹捏捏</strong><span>捏下去，慢慢弹回来</span></a>
+      <a class="zone-card" href="zones/cut-pat/index.html"><strong>切年糕 · 拍黄瓜</strong><span>滑动切、啪啪拍</span></a>
+      <a class="zone-card" href="zones/cheese/index.html"><strong>拉丝芝士</strong><span>戳一戳，拉出长丝</span></a>
+      <a class="zone-card" href="zones/peel/index.html"><strong>撕奶茶封口膜</strong><span>抓边慢慢撕开</span></a>
+      <a class="zone-card" href="credits.html"><strong>出处</strong><span>这些玩法从哪来的</span></a>
+    </nav>
+  </section>
+  <section class="zones" id="zones" hidden aria-labelledby="zonesTitle">
+    <div class="zones-head"><h2 id="zonesTitle">解压专区</h2><button id="zonesClose" type="button">关掉</button></div>
+    <p>挑一样玩，玩完点大号返回按钮就能回来捏小吃。</p>
+    <nav class="zones-grid" aria-label="解压专区">
+      <a class="zone-card" href="zones/fluid/index.html"><strong>倒奶茶</strong><span>手指搅一搅，整杯转起来</span></a>
+      <a class="zone-card" href="zones/squishy/index.html"><strong>慢回弹捏捏</strong><span>捏下去，慢慢弹回来</span></a>
+      <a class="zone-card" href="zones/cut-pat/index.html"><strong>切年糕 · 拍黄瓜</strong><span>滑动切、啪啪拍</span></a>
+      <a class="zone-card" href="zones/cheese/index.html"><strong>拉丝芝士</strong><span>戳一戳，拉出长丝</span></a>
+      <a class="zone-card" href="zones/peel/index.html"><strong>撕奶茶封口膜</strong><span>抓边慢慢撕开</span></a>
+      <a class="zone-card" href="credits.html"><strong>出处</strong><span>这些玩法从哪来的</span></a>
+    </nav>
   </section>
   <p class="fail" id="fail" hidden>3D 场景未能启动。请完整解压项目，用启动脚本打开，并确认浏览器已启用图形加速。</p>
 </div>
@@ -86,6 +108,9 @@ window.__bindTap=function(el,fn){
     window.__startChoice='camera';
     if(msg)msg.textContent='正在载入，稍等一下再点「打开摄像头」…';
   });
+  var zones=document.getElementById('zones');
+  window.__bindTap(document.getElementById('zonesBtn'),function(){zones.hidden=false;});
+  window.__bindTap(document.getElementById('zonesClose'),function(){zones.hidden=true;});
 })();
 </script>
 <script src="src/framing.js"></script>
