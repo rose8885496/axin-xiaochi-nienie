@@ -341,8 +341,7 @@ function createGestureInput({THREE, camera, fingers, getModel, getToy, soft, fee
   let hudOverride=null; // 主程序蓄力/抓爆时接管 HUD（蓄力条变红、连击）
   function updateHud(){
     if(!camOn)return;
-    if(hudOverride){showHud(hudOverride.key,hudOverride.title,hudOverride.text,hudOverride.meter);
-      hud.classList.toggle('hot',!!hudOverride.hot);return;}
+    if(hudOverride){hud.hidden=true;return;} // 捏的过程中不跳提示字
     hud.classList.remove('hot');
     const hs=[HANDS.R,HANDS.L].filter(h=>h.on);
     if(!hs.length){showHud('wait','没看到手','把手伸到摄像头前，张开手掌停半秒',0);return;}
@@ -351,10 +350,7 @@ function createGestureInput({THREE, camera, fingers, getModel, getToy, soft, fee
       const arm=Math.max(...hs.map(h=>h.arm||0));
       showHud('pick','张开手掌，拿起它','手掌对着摄像头停住，圈转满就拿起来',arm/ARM_T);return;
     }
-    if(stretchAmt>0.08){showHud('stretch','双手往外拉！','拉得越开，包装袋绷得越紧；捏碎它，反正无限重来',stretchAmt/0.8);return;}
-    const depth=Math.max(0,...holds.map(h=>h.thumb?.on?(h.pressDepth||0):0));
-    if(depth>0.05)showHud('press',depth>0.75?'用力！脆皮要裂了':'正在捏…','握多紧压多深；裂了不回弹，捏到报废点「再来一个」',depth);
-    else showHud('hold',holds.length>1?'双手都拿住了':'拿住了','拇指对准想按的位置，慢慢握拳；双手握住可往外拉',0.12);
+    hud.hidden=true; // 已拿住：画面干净，只有袋子和捏捏，不再跳字
   }
   const supportPoint=new THREE.Vector3();
   function drawOverlay(){
