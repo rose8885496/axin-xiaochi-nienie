@@ -1034,6 +1034,7 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
 
   function select(nextToy) {
     toy=nextToy;
+    feedback.setProfile?.(toy.sound);
     restingFrame=null;
     setSurfaceMesh(toy.mold||sphereMesh);
     restVolume=surface.reshape(toy);
