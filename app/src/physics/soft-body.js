@@ -777,11 +777,11 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
           let near=0;
           for(const f of presses){const d2=(x-f.sqx)**2+(y-f.sqy)**2;near=Math.max(near,f.p*Math.exp(-d2/0.16));}
           // 空气鼓包：没按处膜与本体留间隙，按压时空气挤向四周鼓更高；按压处贴合
-          const air=tableZ+(0.045+0.10*pressAvg)*pouchShape(x,y)*(1-Math.min(1,near*1.4));
+          const air=tableZ+(0.075+0.17*pressAvg)*pouchShape(x,y)*(1-Math.min(1,near*1.4)); // 空气鼓包更明显：按下去空气往四周鼓
           if(air>bagF[k])bagF[k]=Math.min(capF[k],air);
           if(bagRippleAge<1.2&&bagRippleAmp>0){
             const d=Math.hypot(x-rx,y-ry);
-            bagF[k]+=0.030*bagRippleAmp*Math.sin(d*20-bagRippleAge*24)
+            bagF[k]+=0.048*bagRippleAmp*Math.sin(d*20-bagRippleAge*24)
               *Math.exp(-d*2.2)*Math.exp(-bagRippleAge*3.0)*pouchShape(x,y);
           }
           if(bagF[k]<tableZ+0.006)bagF[k]=tableZ+0.006;
@@ -908,6 +908,13 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
     for(let k=0;k<JMAX;k++){
       const d=drops[k];
       if(d.on){live++;
+        // 爆珠在袋内被手指挤着滚：按压点附近的珠子被推向四周
+        for(const f of fingers.values()){
+          if(!(f.p>0.05)||typeof f.sqx!=='number')continue;
+          const dx=d.p.x-f.sqx,dy=d.p.y-f.sqy,dd=Math.hypot(dx,dy);
+          if(dd>0.02&&dd<0.55){const push=(0.55-dd)*f.p*dt*7;d.p.x+=dx/dd*push;d.p.y+=dy/dd*push;
+            if(d.st===0){d.v.x+=dx/dd*push*3;d.v.y+=dy/dd*push*3;}}
+        }
         if(d.st===0){   // 在飞（往桌面落）
           d.v.z-=7*dt;d.v.multiplyScalar(1-1.5*dt);d.p.addScaledVector(d.v,dt);
           if(ellPush(d.p.x,d.p.y,d.p.z,push)&&d.v.z<0&&Math.random()<0.5){d.st=2;d.vi=nearestVertex(d.p.x,d.p.y,d.p.z);juiceStain[d.vi]=Math.min(1,juiceStain[d.vi]+0.3);juiceJU=true;}
@@ -949,10 +956,10 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
     let depth=0,pan=0,moving=0;
     for(const [id,f] of fingers){
       const prev=prevF.get(id);
-      if(!prev)crk+=0.9; // 手指/手势一落袋面就沙沙
+      if(!prev)crk+=1.6; // 落指即响：手指/手势一碰袋面立刻沙沙
       else{
         const mv=Math.hypot((f.sqx||0)-prev.x,(f.sqy||0)-prev.y);
-        moving+=mv;crk+=Math.min(3,f.vel.length())*dt*1.5+mv*2.2+Math.max(0,(f.p||0)-prev.p)*2.4;
+        moving+=mv;crk+=Math.min(3,f.vel.length())*dt*2.4+mv*3.6+Math.max(0,(f.p||0)-prev.p)*3.8; // 滑动摩擦连续响
       }
       depth=Math.max(depth,f.p||0);
       if(typeof f.sqx==='number')pan=clamp(f.sqx/Math.max(BX,0.6),-0.85,0.85);
@@ -964,8 +971,8 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
     }
     crk*=Math.exp(-dt*0.5);
     // 捏深越密：间隔 95ms -> 38ms，颗粒强度随深度
-    const interval=95-57*Math.min(1,depth);
-    if(crk>=0.55&&n-crkT>interval){feedback.crinkle(Math.min(1.15,0.30+crk*0.25+depth*0.45),pan);crk=0;crkT=n;}
+    const interval=68-40*Math.min(1,depth);
+    if(crk>=0.32&&n-crkT>interval){feedback.crinkle(Math.min(1.25,0.38+crk*0.28+depth*0.5),pan);crk=0;crkT=n;}
     // 抓爆/深压/外拉：袋子绷紧声（节流，不盖裂壳）
     const pull=[...fingers.values()].filter(f=>f.pullGrip);
     if((depth>0.78||pull.length>=2)&&n-tensionT>420){feedback.bagTension(0.45+depth*0.55,pan);tensionT=n;}

@@ -163,8 +163,8 @@ float wrinkle(vec2 q){
   float b=pow(ridgeN(vec3(q.x*2.1-q.y*0.8,q.y*1.0+q.x*1.3,3.7)),7.0)*0.55;
   return a+b;}`;
   function makeFilmMat(map){
-    const m=new THREE.MeshPhysicalMaterial({color:'#ffffff',map,roughness:0.16,metalness:0,clearcoat:1,clearcoatRoughness:0.1,
-      transparent:true,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:1.6});
+    const m=new THREE.MeshPhysicalMaterial({color:'#ffffff',map,roughness:0.07,metalness:0,clearcoat:1,clearcoatRoughness:0.04,
+      transparent:true,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:2.1});
     m.onBeforeCompile=sh=>{
       Object.assign(sh.uniforms,bagU);
       sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float lift;\nvarying float vLift;')
@@ -177,8 +177,8 @@ float wrinkle(vec2 q){
         // 真空包装：贴在番茄上的膜被吸得紧紧的，很光、很透，只有很浅的起伏；平躺在桌上那一圈（上下两层压在一起）褶子多、发白
         float flat0=1.0-smoothstep(0.03,0.14,vLift);
         float w0=wrinkle(wq),wgx=(wrinkle(wq+vec2(we,0.0))-w0)/we,wgy=(wrinkle(wq+vec2(0.0,we))-w0)/we;
-        normal=normalize(normal+vec3(-wgx,-wgy,0.0)*mix(0.015,0.07,flat0));
-        normal=normalize(normal+vec3(vnoise(vec3(wq*0.8,1.0))-0.5,vnoise(vec3(wq*0.8,5.0))-0.5,0.0)*mix(0.06,0.22,flat0));
+        normal=normalize(normal+vec3(-wgx,-wgy,0.0)*mix(0.035,0.14,flat0));
+        normal=normalize(normal+vec3(vnoise(vec3(wq*0.8,1.0))-0.5,vnoise(vec3(wq*0.8,5.0))-0.5,0.0)*mix(0.10,0.36,flat0));
         float crease=clamp(w0,0.0,1.0);
         // 袋子四边是折过来/封起来的：一圈发白的边
         vec2 bd=min(vMapUv,1.0-vMapUv);float edge=1.0-smoothstep(0.0,0.03,min(bd.x,bd.y));
@@ -195,7 +195,7 @@ float wrinkle(vec2 q){
           *(0.35+0.65*flat0)*(1.0-0.55*uTension);
         // 热封边四边压纹 + 袋角三角折线
         float sealBand=1.0-smoothstep(0.030,0.052,min(bd.x*asp,bd.y));
-        float hatch=0.5+0.5*sin((vMapUv.x*asp+vMapUv.y)*320.0);
+        float hatch=0.5+0.5*sin((vMapUv.x*asp+vMapUv.y)*560.0);
         vec2 c1=vec2(bd.x*asp,bd.y);
         float corner=exp(-pow((c1.x+c1.y-0.16)/0.012,2.0))*step(c1.x,0.17)*step(c1.y,0.17);
         // 松开波纹 + 双手外拉绷紧横纹
@@ -208,8 +208,8 @@ float wrinkle(vec2 q){
         vec3 sp=totalSpecular+(clearcoatSpecularDirect+clearcoatSpecularIndirect)*material.clearcoat;
         float spk=clamp(dot(sp,vec3(0.3,0.59,0.11))*1.0-0.08,0.0,0.75);
         outgoingLight=mix(outgoingLight,vec3(1.0),max(spk,mix(0.1,0.35,flat0)*(1.0-texA)));   // 贴着番茄的地方几乎不雾；印字和汁的地方不加雾白
-        diffuseColor.a=clamp(mix(0.03,0.12,flat0)+fr*mix(0.12,0.28,flat0)+crease*0.08*flat0+edge*0.35+spk
-          +radial*0.34+pring*0.20+bubble*0.10+sealBand*(0.30+0.18*hatch)+corner*0.36+ripple*0.30+streak*0.10
+        diffuseColor.a=clamp(mix(0.014,0.065,flat0)+fr*mix(0.08,0.20,flat0)+crease*0.15*flat0+edge*0.35+spk
+          +radial*0.58+pring*0.34+bubble*0.17+sealBand*(0.34+0.24*hatch)+corner*0.40+ripple*0.38+streak*0.14
           +uBoost*0.10+texA*0.92,0.0,0.97);
         #include <opaque_fragment>`);
     };

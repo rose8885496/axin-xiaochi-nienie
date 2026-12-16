@@ -45,7 +45,7 @@ const BAG_SEAL = 0.15; // 热封边宽（世界单位），四边一致
 function createBagOverlay(THREE, cfg) {
   const BX = cfg.x, BY0 = cfg.y0, BY1 = cfg.y1, FLOOR = cfg.floor || 0;
   const airGap = cfg.airGap ?? 0.055, dentDepth = cfg.dentDepth || 0;
-  const GX = 44, GY = 40;
+  const GX = 56, GY = 50; // 更细的膜网格：褶皱高光随捏压实时走，不是一张静态贴图
   const group = new THREE.Group();
   group.renderOrder = 6;
 
@@ -105,7 +105,8 @@ function createBagOverlay(THREE, cfg) {
         float fres = pow(1.0 - max(0.0, dot(n, v)), 2.4);
         vec2 q = vUv * vec2(uAspect, 1.0) * 3.0;
         float flat0 = 1.0 - smoothstep(0.02, 0.16, vLift);   // 平躺处褶多，贴本体处光滑
-        float wr = pow(ridge(q*vec2(0.9,2.2)), 5.0) + 0.55*pow(ridge(q*vec2(2.1,1.0)+3.7), 7.0);
+        float pressAmt = 0.0; for (int i=0;i<4;i++) pressAmt = max(pressAmt, uPress[i].z);
+        float wr = (pow(ridge(q*vec2(0.9,2.2) + pressAmt*0.35), 5.0) + 0.7*pow(ridge(q*vec2(2.6,1.2)+3.7), 7.0)) * (0.75 + 1.15*pressAmt);
         // 空气鼓包：几团圆润高光，绷紧时被拉长变淡
         float bubble = 0.0;
         bubble += exp(-pow(length((vUv-vec2(0.30,0.68))*vec2(uAspect,1.0))/0.30, 2.0));
@@ -133,15 +134,15 @@ function createBagOverlay(THREE, cfg) {
         vec2 bd = min(vUv, 1.0 - vUv);
         float edgeD = min(bd.x*uAspect, bd.y);
         float seal = 1.0 - smoothstep(0.030, 0.052, edgeD);
-        float hatch = 0.5 + 0.5*sin((vUv.x*uAspect + vUv.y) * 320.0);
+        float hatch = 0.5 + 0.5*sin((vUv.x*uAspect + vUv.y) * 560.0); // 热封压纹更细更密
         float corner = 0.0;
         vec2 c1 = vec2(bd.x*uAspect, bd.y);
         corner = exp(-pow((c1.x + c1.y - 0.16)/0.012, 2.0)) * step(c1.x, 0.17) * step(c1.y, 0.17);
         // 绷紧：横向细纹 + 整体变透变亮
         float streak = uTension * (0.5 + 0.5*sin(vUv.y*260.0 + vnoise(q*2.0)*6.0));
         vec4 tx = texture2D(uMap, vUv);
-        float alpha = 0.045 + fres*mix(0.16,0.30,flat0) + wr*0.10*flat0
-          + bubble*0.10 + radial*0.34 + ring*0.20 + ripple*0.30
+        float alpha = 0.020 + fres*mix(0.10,0.22,flat0) + wr*0.16*flat0
+          + bubble*0.17 + radial*0.58 + ring*0.34 + ripple*0.38
           + seal*(0.34 + 0.20*hatch) + corner*0.38 + streak*0.10 + uTension*0.05;
         vec3 col = mix(vec3(1.0), tx.rgb, smoothstep(0.0, 0.04, tx.a));
         alpha = clamp(alpha + tx.a*0.92, 0.0, 0.97);
@@ -271,9 +272,15 @@ function createBagOverlay(THREE, cfg) {
           near = Math.max(near, pr.p * Math.exp(-d2 / 0.16));
         }
         const gap = airGap * shape * (1 - 0.92 * Math.min(1, near))
-                  + 0.085 * pressAvg * shape * (1 - Math.min(1, near * 1.6))
+                   + 0.155 * pressAvg * shape * (1 - Math.min(1, near * 1.6))
                   * (1 - 0.5 * uniforms.uTension.value);
         let z = Math.max(FLOOR + 0.006, surf + gap - dentDepth * near);
+        // 按压放射褶皱的几何起伏：膜在指尖周围一圈圈皱起来，高光跟着动
+        for (const pr of presses) {
+          const d = Math.hypot(x - pr.x, y - pr.y);
+          if (d > 0.03 && d < 0.85) z += 0.016 * pr.p * Math.sin(Math.atan2(y-pr.y, x-pr.x)*13 + d*9)
+            * Math.exp(-d*3.4) * shape;
+        }
         // 波纹回弹的几何起伏
         if (rippleAge < 1.2 && rippleAmp > 0) {
           const rx = (lastPressUv[0] - 0.5) * W, ry = BY0 + lastPressUv[1] * H;
