@@ -943,11 +943,11 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
   function advancePointer(f,rr,dt) {
     f.hold+=dt;
     if(f.area0>0&&f.area>0)f.boost=clamp((f.area/f.area0-1)*0.8,0,0.5);
-    const t=clamp(f.hold/2.4,0,1), ramp=t*t*(3-2*t);
+    const pressDuration=toy.pressDuration??2.4;const t=clamp(f.hold/pressDuration,0,1), ramp=t*t*(3-2*t);
     const p=clamp(ramp+f.boost,0,1);f.p=p;
     const dT=0.04+p*DMAX;
     f.contact.copy(f.c).addScaledVector(f.dir,f.r);
-    pressShell(f,dT,dt,13);
+    pressShell(f,dT,dt,toy.pressResponse??13);
     tmpV.copy(rr.origin).addScaledVector(rr.direction,f.t0).addScaledVector(f.dir,f.depth-f.r);
     if(tmpV.z<tableZ+f.r+0.04)tmpV.z=tableZ+f.r+0.04;
     // 整颗压扁：按得越久压得越扁；手指挪动时，压的地方跟着挪
@@ -957,7 +957,7 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
     const mv=Math.hypot(f.sx-f.ax,f.sy-f.ay);
     f.steady=mv<4&&Math.abs(tgt-(f.tgt0??-1))<0.0015&&Math.abs(tgt-f.sq)<0.004;f.tgt0=tgt;   // 这一下已经按到位、手指也没动
     if(!f.steady){f.ax=f.sx;f.ay=f.sy;}
-    f.sq+=(tgt-f.sq)*(1-Math.exp(-dt*5));
+    f.sq+=(tgt-f.sq)*(1-Math.exp(-dt*(toy.squeezeResponse??5)));
     const hitTime=(f.sqTop-rr.origin.z)/rr.direction.z;if(hitTime>0){f.sqx=rr.origin.x+rr.direction.x*hitTime;f.sqy=rr.origin.y+rr.direction.y*hitTime;}
     f.c.copy(tmpV);
   }
@@ -994,7 +994,7 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
     const dT=0.03+pr*DMAX, sz=centerZ+f.zref;
     const tgt=pr*SQ_MAX*Math.max(0,f.sqTop-tableZ);
     f.steady=Math.abs(tgt-(f.tgt0??-1))<0.0015&&Math.abs(tgt-f.sq)<0.004;f.tgt0=tgt;
-    f.sq+=(tgt-f.sq)*(1-Math.exp(-dt*5));
+    f.sq+=(tgt-f.sq)*(1-Math.exp(-dt*(toy.squeezeResponse??5)));
     f.contact.set(f.bx,f.by,sz).addScaledVector(f.dir,f.depth);
     pressShell(f,dT,dt,18);
     f.c.set(f.bx,f.by,sz).addScaledVector(f.dir,f.depth-f.r);
