@@ -771,17 +771,32 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
   function bigBurst(x,y){
     let z=tableZ;for(let i=0;i<vertexCount;i++){const dx=points[3*i]-x,dy=points[3*i+1]-y;if(dx*dx+dy*dy<0.04&&points[3*i+2]>z)z=points[3*i+2];}
     breakCrustAt(x,y);
-    const J=toy.juice,jets=4+(Math.random()*3|0),k=Math.min(1,juiceLeft/30);
+    const J=toy.juice,k=Math.min(1,juiceLeft/30);
+    // 开放式款式：从受力点向整圈空间喷散，不再把汁迹画在一张袋膜贴图里。
+    const jets=toy.bag?(4+(Math.random()*3|0)):(8+(Math.random()*5|0));
     for(let q=0;q<jets;q++){
       const a=rand(0,6.28)+q*6.28/jets,cx=Math.cos(a),cy=Math.sin(a);
-      for(let i=0;i<Math.round(14*k)+4;i++){const sp=rand(1.2,3.4);
-        spawnDrop(x+cx*0.05,y+cy*0.05,z+0.01,cx*sp+rand(-0.5,0.5),cy*sp+rand(-0.5,0.5),rand(0.3,1.6),rand(J.size[0],J.size[1])*1.2);}
-      // 一股汁喷到膜上：从压破的地方往外一道
-      for(let t=0.03;t<0.45*k+0.1;t+=0.025)paintJuice(x+cx*t+rand(-0.02,0.02),y+cy*t+rand(-0.02,0.02),0.05*(1-t)+0.012,0.38);
+      const count=toy.bag?Math.round(14*k)+4:Math.round(18*k)+10;
+      for(let i=0;i<count;i++){
+        const sp=toy.bag?rand(1.2,3.4):rand(2.4,5.2);
+        const vz=toy.bag?rand(0.3,1.6):rand(1.0,3.4);
+        spawnDrop(x+cx*0.05,y+cy*0.05,z+0.01,
+          cx*sp+rand(-0.7,0.7),cy*sp+rand(-0.7,0.7),vz,
+          rand(J.size[0],J.size[1])*(toy.bag?1.2:rand(1.25,1.8)));
+      }
+      if(toy.bag){
+        for(let t=0.03;t<0.45*k+0.1;t+=0.025)
+          paintJuice(x+cx*t+rand(-0.02,0.02),y+cy*t+rand(-0.02,0.02),0.05*(1-t)+0.012,0.38);
+      }
     }
-    // 中间那一摊：几块大小不一、挤在一起的汁（一个正圆在亮亮的膜上看着像个红球）
-    for(let i=0;i<8;i++){const a=rand(0,6.28),d=rand(0,0.13)*(0.5+k*0.5);paintJuice(x+Math.cos(a)*d,y+Math.sin(a)*d*0.8,rand(0.03,0.08)*(0.6+k*0.5),rand(0.3,0.42));}
-    for(let i=0;i<vertexCount;i++){const d=Math.hypot(points[3*i]-x,points[3*i+1]-y);if(d<0.75)juiceStain[i]=Math.min(1,juiceStain[i]+1.1*k*(1-d/0.75));}
+    if(toy.bag){
+      for(let i=0;i<8;i++){const a=rand(0,6.28),d=rand(0,0.13)*(0.5+k*0.5);paintJuice(x+Math.cos(a)*d,y+Math.sin(a)*d*0.8,rand(0.03,0.08)*(0.6+k*0.5),rand(0.3,0.42));}
+    }
+    const stainRadius=toy.bag?0.75:1.25;
+    for(let i=0;i<vertexCount;i++){
+      const d=Math.hypot(points[3*i]-x,points[3*i+1]-y);
+      if(d<stainRadius)juiceStain[i]=Math.min(1,juiceStain[i]+1.1*k*(1-d/stainRadius));
+    }
     juiceJU=true;juiceLeft-=26*k;bursts.push({x,y,z});
     feedback.snap(3);feedback.crush(1.5);feedback.splash(1.3);feedback.vibrate('burst');
   }
@@ -825,7 +840,10 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
         if(d.st===0){   // 在飞（往桌面落）
           d.v.z-=7*dt;d.v.multiplyScalar(1-1.5*dt);d.p.addScaledVector(d.v,dt);
           if(ellPush(d.p.x,d.p.y,d.p.z,push)&&d.v.z<0&&Math.random()<0.5){d.st=2;d.vi=nearestVertex(d.p.x,d.p.y,d.p.z);juiceStain[d.vi]=Math.min(1,juiceStain[d.vi]+0.3);juiceJU=true;}
-          else{
+          else if(!toy.bag){
+            // 开放式款式没有袋壁：液滴可飞出主体轮廓，直到自然落到桌面才消失。
+            if(d.p.z<tableZ+d.s)d.on=false;
+          }else{
             if(Math.abs(d.p.x)>BX-d.s){d.p.x=Math.sign(d.p.x)*(BX-d.s);d.v.x*=-0.3;}
             if(d.p.y>BY1-d.s){d.p.y=BY1-d.s;d.v.y*=-0.3;}else if(d.p.y<BY0+d.s){d.p.y=BY0+d.s;d.v.y*=-0.3;}
             const top=bagH(bagF,d.p.x,d.p.y);
