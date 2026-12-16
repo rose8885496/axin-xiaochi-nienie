@@ -72,7 +72,7 @@ function makeSnackToy(name, kind, colours, background, juice, hardness) {
   return {
     name,label:name,background,resetLabel:'再来一份',
     help:name+'：用摄像头手势、鼠标或手指按压。慢慢挤压会产生局部凹陷，持续用力会让外层逐步开裂，松开后软芯自然回弹。',
-    bag:true,displayScale:.82,shape:snackShape(kind),draw:drawSnack(kind,base,accent,detail),
+    bag:false,displayScale:1.0,shape:snackShape(kind),draw:drawSnack(kind,base,accent,detail),
     shell:{rough:hardness<.4?.25:.42,coat:hardness<.4?.62:.38,coatRough:.25,edge:[.98,.88,.72],edgeAmt:.38,speck:.025,grain:.8},
     core,coreSheen:'#FFF0DF',chip:[accent,detail],crumb:[detail,base],
     juice:{word:'爆浆',color:accent,core:juice,size:[.016,.04],drip:[.22,.55]},
