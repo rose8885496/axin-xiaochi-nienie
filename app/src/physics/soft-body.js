@@ -771,7 +771,7 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
     if(toy.bag){paintJuice(x,y,0.075,0.22);paintJuice(x+rand(-0.04,0.04),y+rand(-0.035,0.035),0.045,0.16);}
     for(let i=0;i<vertexCount;i++){const d=Math.hypot(points[3*i]-x,points[3*i+1]-y);if(d<0.30)juiceStain[i]=Math.min(1,juiceStain[i]+0.22*k*(1-d/0.30));}
     juiceJU=true;juiceLeft-=8*k;bursts.push({x,y,z});
-    feedback.squish(0.35);
+    feedback.crush(0.72);feedback.squish(0.85);if(toy.bag)feedback.crinkle(0.38);
   }
   function spawnDrop(x,y,z,vx,vy,vz,s){
     const k=dropNext;dropNext=(dropNext+1)%JMAX;
