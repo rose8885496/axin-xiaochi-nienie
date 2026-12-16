@@ -106,7 +106,7 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory app
 
 ### 模型预览
 
-- [`app/previews/osmanthus.html`](app/previews/osmanthus.html)：酒酿圆子预览，游戏里的酒酿圆子也直接用这个文件。由建模脚本生成，不要手动改。
+- 酒酿圆子已改主场景原生软体（`app/src/toys/osmanthus/native.js`），和其余五款共用捏裂物理/音效，不再用 iframe + GLB 预览页（iPhone/iPad 上那条路径会一直加载中）。
 - [`app/previews/apple-model.html`](app/previews/apple-model.html)：藕片模型的单文件预览，可单独下载。
 - [`app/src/toys/apple/preview.html`](app/src/toys/apple/preview.html)：苹果预览的开发版，直接引用游戏源码，改完刷新就能看到当前模型和材质。
 
@@ -120,19 +120,6 @@ npm test
 
 或者直接 `node --test`。测试覆盖软体物理、藕片拉伸、小笼包碎皮和酒酿圆子模型。
 
-### 重新生成酒酿圆子模型
-
-成品 `assets/osmanthus/osmanthus.glb` 和 `app/previews/osmanthus.html` 已经生成好，只有修改建模源码时才需要重建。在项目根目录运行：
-
-```sh
-python3 -m pip install -r assets/osmanthus/modeling/requirements.txt
-python3 assets/osmanthus/modeling/build.py
-```
-
-- 重建会同时更新 GLB 和预览页。
-- 只改了着色器或预览逻辑时，加上 `--viewer-only`，复用现有 GLB，只重新打包预览页。
-- Windows 可以把 `python3` 换成 `py -3`。
-- 建模要用中文字体画模型上的标签文字，默认找 Windows 上的楷体（`STKAITI.TTF`、`simkai.ttf`）。找不到时，在运行前把环境变量 `CUIPI_FONT` 设为本机中文字体文件的完整路径。
 
 ## 许可证
 
