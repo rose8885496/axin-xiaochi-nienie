@@ -943,11 +943,11 @@ function createSoftBody({THREE, renderer, scene, sun, fingers, events: ev, feedb
   function advancePointer(f,rr,dt) {
     f.hold+=dt;
     if(f.area0>0&&f.area>0)f.boost=clamp((f.area/f.area0-1)*0.8,0,0.5);
-    const t=clamp(f.hold/1.1,0,1), ramp=t*t*(3-2*t);
+    const t=clamp(f.hold/2.4,0,1), ramp=t*t*(3-2*t);
     const p=clamp(ramp+f.boost,0,1);f.p=p;
     const dT=0.04+p*DMAX;
     f.contact.copy(f.c).addScaledVector(f.dir,f.r);
-    pressShell(f,dT,dt,22);
+    pressShell(f,dT,dt,13);
     tmpV.copy(rr.origin).addScaledVector(rr.direction,f.t0).addScaledVector(f.dir,f.depth-f.r);
     if(tmpV.z<tableZ+f.r+0.04)tmpV.z=tableZ+f.r+0.04;
     // 整颗压扁：按得越久压得越扁；手指挪动时，压的地方跟着挪
