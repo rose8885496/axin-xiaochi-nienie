@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>阿信小吃摊捏捏</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
@@ -68,6 +68,25 @@ document.head.appendChild(rendererMap);
 </script>
 <script>
 setTimeout(function(){if(!window.__cuipiReady){var f=document.getElementById('fail');if(f)f.hidden=false;}},12000);
+</script>
+<script>
+// iPad Safari 兜底：按钮在主模块载入前就可点；pointerup 与 click 去重，避免双触发
+window.__bindTap=function(el,fn){
+  if(!el)return;let last=0;
+  const run=e=>{const now=Date.now();if(now-last<700)return;last=now;fn(e);};
+  el.addEventListener('pointerup',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;run(e);});
+  el.addEventListener('click',run);
+};
+(function(){
+  var mouse=document.getElementById('mouseBtn'),go=document.getElementById('goBtn'),msg=document.getElementById('msg');
+  if(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&mouse)mouse.textContent='先用手指试试';
+  window.__bindTap(mouse,function(){document.getElementById('start').hidden=true;window.__startChoice='finger';});
+  window.__bindTap(go,function(){
+    if(window.__camReady){return;} // 主模块已绑定正式处理，这里不重复
+    window.__startChoice='camera';
+    if(msg)msg.textContent='正在载入，稍等一下再点「打开摄像头」…';
+  });
+})();
 </script>
 <script src="src/framing.js"></script>
 <script src="src/feedback.js"></script>
