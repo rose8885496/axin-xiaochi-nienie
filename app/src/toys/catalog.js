@@ -123,7 +123,7 @@ function makeSnackToy(name, kind, colours, background, juice, hardness) {
     sound:kind==='chicken'?{kind:'chicken',crunch:1.85,squish:.28,crinkle:.72,pitch:1.28,impact:1.25}:kind==='mochi'?{kind:'mochi',crunch:.38,squish:1.65,crinkle:.25,pitch:.82,impact:.7}:kind==='jelly'?{kind:'jelly',crunch:.22,squish:1.35,crinkle:.18,pitch:.72,impact:.55}:kind==='croissant'?{kind:'croissant',crunch:1.5,squish:.42,crinkle:.55,pitch:1.12,impact:1.1}:{kind:'default',crunch:1,squish:1,crinkle:1,pitch:1,impact:1},
     core,coreSheen:'#FFF0DF',chip:[accent,detail],crumb:[detail,base],
     juice:{word:'爆浆',color:accent,core:juice,size:[.016,.04],drip:[.22,.55]},
-    hardness,flex:kind==='chicken'?.045:hardness<.35?.045:.075,pressDepth:kind==='chicken'?.24:.28
+    hardness,flex:kind==='chicken'?.085:hardness<.35?.045:.075,pressDepth:kind==='chicken'?.38:.28
   };
 }
 
@@ -175,7 +175,7 @@ function createToyCatalog() {
     pineapple: makeSnackToy('菠萝包','pineapple',['#D89A45','#9B5724','#F5D18A','#F2C7A4'],'#F1DFC4','#B76B37',.72),
     yolk: makeSnackToy('流心咸蛋黄','yolk',['#F2A72D','#D76A16','#FFE08A','#F6C36C'],'#F4E2C4','#E58B19',.34),
     mochi: makeSnackToy('草莓大福','mochi',['#F4B8C7','#D97891','#FFF0E8','#F7D9CF'],'#F5E1E6','#D97891',.22),
-    chicken: makeSnackToy('脆皮炸鸡','chicken',['#C87932','#85421D','#F3C27B','#E7B18D'],'#E9D4BD','#B65B28',.48),
+    chicken: makeSnackToy('脆皮炸鸡','chicken',['#C87932','#85421D','#F3C27B','#E7B18D'],'#E9D4BD','#B65B28',.82),
     milk: makeSnackToy('奶油牛奶砖','milk',['#F7E8CB','#D6B98F','#FFF8E9','#FFF0D8'],'#E7E2D7','#D9B77E',.18),
     peach: makeSnackToy('蜜桃软心','peach',['#F2A3A0','#C96D78','#FFD0B8','#F9C8B7'],'#F4DAD6','#D85F69',.28),
     jelly: makeSnackToy('水晶果冻布丁','jelly',['#E99DAD','#B85D86','#FFE3E9','#F8C9D7'],'#E6DCEB','#C45C82',.12),
