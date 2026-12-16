@@ -338,8 +338,12 @@ function createGestureInput({THREE, camera, fingers, getModel, getToy, soft, fee
       }
     }
   }
+  let hudOverride=null; // 主程序蓄力/抓爆时接管 HUD（蓄力条变红、连击）
   function updateHud(){
     if(!camOn)return;
+    if(hudOverride){showHud(hudOverride.key,hudOverride.title,hudOverride.text,hudOverride.meter);
+      hud.classList.toggle('hot',!!hudOverride.hot);return;}
+    hud.classList.remove('hot');
     const hs=[HANDS.R,HANDS.L].filter(h=>h.on);
     if(!hs.length){showHud('wait','没看到手','把手伸到摄像头前，张开手掌停半秒',0);return;}
     const holds=hs.filter(h=>h.st==='hold');
@@ -347,9 +351,9 @@ function createGestureInput({THREE, camera, fingers, getModel, getToy, soft, fee
       const arm=Math.max(...hs.map(h=>h.arm||0));
       showHud('pick','张开手掌，拿起它','手掌对着摄像头停住，圈转满就拿起来',arm/ARM_T);return;
     }
-    if(stretchAmt>0.08){showHud('stretch','双手往外拉！','拉得越开，包装袋绷得越紧；松开就恢复',stretchAmt/0.8);return;}
+    if(stretchAmt>0.08){showHud('stretch','双手往外拉！','拉得越开，包装袋绷得越紧；捏碎它，反正无限重来',stretchAmt/0.8);return;}
     const depth=Math.max(0,...holds.map(h=>h.thumb?.on?(h.pressDepth||0):0));
-    if(depth>0.05)showHud('press',depth>0.75?'用力！脆皮要裂了':'正在捏…','握多紧压多深；连续挤压会裂壳爆汁，松开恢复',depth);
+    if(depth>0.05)showHud('press',depth>0.75?'用力！脆皮要裂了':'正在捏…','握多紧压多深；裂了不回弹，捏到报废点「再来一个」',depth);
     else showHud('hold',holds.length>1?'双手都拿住了':'拿住了','拇指对准想按的位置，慢慢握拳；双手握住可往外拉',0.12);
   }
   const supportPoint=new THREE.Vector3();
@@ -433,6 +437,12 @@ function createGestureInput({THREE, camera, fingers, getModel, getToy, soft, fee
   }
   return {
     get active(){return camOn;}, reset,
+    // 双手抓爆判定用：每只手的相对握紧程度 0~1（拿住才算）
+    gripState(){
+      const g=h=>({on:!!(h.on&&h.st==='hold'),grip:h.st==='hold'?relGrip(h):0,depth:h.thumb?.on?(h.pressDepth||0):0});
+      return {camOn,L:g(HANDS.L),R:g(HANDS.R),stretch:stretchAmt};
+    },
+    setHudOverride(o){hudOverride=o;if(!o&&hud)hud.classList.remove('hot');},
     resize(){fitOverlay();fitPreview();},
     update(dt){detectHands();if(camOn){updateHands(dt);updateStretch();updateHud();}recordFrame();},
     draw:drawOverlay
