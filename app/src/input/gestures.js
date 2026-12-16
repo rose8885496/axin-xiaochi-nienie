@@ -6,7 +6,15 @@ function createGestureInput({THREE, camera, fingers, getModel, getToy, soft, fee
   const tmpV=new THREE.Vector3();
   const video=$('#vid'),pvc=$('#pv'),pvg=pvc.getContext('2d'),ov=$('#ov'),og=ov.getContext('2d'),msgEl=$('#msg');
   const DPRo=Math.min(window.devicePixelRatio||1,2);
-  let landmarker=null,stream=null,vw=1280,vh=720,lastVT=-1,camOn=false,skelOn=true;
+  let landmarker=null,stream=null,vw=1280,vh=720,lastVT=-1,camOn=false,skelOn=true,lastDetect=0,stretchBase=0,stretchAmt=0;
+  const hud=$('#gestureHud'),hudTitle=$('#hudTitle'),hudText=$('#hudText'),hudMeter=$('#hudMeter');
+  let hudKey='';
+  function showHud(key,title,text,meter){
+    if(!hud)return;hud.hidden=false;
+    if(key!==hudKey){hudKey=key;hudTitle.textContent=title;hudText.textContent=text;}
+    hudMeter.style.width=Math.round(clamp(meter||0,0,1)*100)+'%';
+  }
+  function hideHud(){if(hud)hud.hidden=true;hudKey='';}
   const {bones:SKEL,tips:TIPS}=HandPose;
   // 防抖：1€ 滤波（慢动作时滤得狠、快动作时跟得上）+ 小于一个门槛的变化直接不算
   class OneEuro{
@@ -70,42 +78,69 @@ function createGestureInput({THREE, camera, fingers, getModel, getToy, soft, fee
   }
   function detectHands(){
     if(!(landmarker&&stream&&video.readyState>=2&&video.currentTime!==lastVT))return;
-    lastVT=video.currentTime;
+    const nowMs=performance.now();
+    if(nowMs-lastDetect<30)return; // 手势识别限到约 30 次/秒，给 3D 物理留性能（iPhone 12 Pro / iPad A16）
+    lastDetect=nowMs;lastVT=video.currentTime;
     let res=null;try{res=landmarker.detectForVideo(video,performance.now());}catch(e){res=null;}
     if(res)useResult(res);
   }
   function say(t,err){msgEl.textContent=t;msgEl.classList.toggle('err',!!err);}
+  function camFail(text){
+    const box=$('#camFail');if(box)box.hidden=false;
+    const t=$('#camFailText');if(t)t.textContent=text;
+    say('摄像头没打开，不用慌，下面选一个继续。',true);hideHud();
+  }
   async function startCam(){
     const go=$('#goBtn'),cb=$('#camBtn');go.disabled=true;cb.disabled=true;$('#start').hidden=false;
-    say('正在打开摄像头…');
-    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false});}
-    catch(e){go.disabled=false;cb.disabled=false;
-      say(e&&e.name==='NotAllowedError'?'摄像头被拒绝了。点地址栏左边的图标，把摄像头改成“允许”，再点一次。'
-        :(e&&e.name==='NotFoundError'?'没找到摄像头。插上后再点一次。':'摄像头没打开：'+((e&&(e.message||e.name))||'未知原因')),true);return;}
+    const box=$('#camFail');if(box)box.hidden=true;
+    feedback.unlock();
+    if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){
+      go.disabled=false;cb.disabled=false;
+      camFail('这个浏览器不让网页用摄像头（要用 https 打开，或者换 Safari / Chrome）。先用手指捏也一样能玩。');return;
+    }
+    say('正在打开前置摄像头…浏览器问你时点「允许」。');
+    showHud('cam','正在打开摄像头','浏览器问你时点「允许」，画面只在本机识别',0.2);
+    const coarse=matchMedia('(pointer: coarse)').matches;
+    const tries=[
+      {video:{facingMode:'user',width:{ideal:coarse?960:1280},height:{ideal:coarse?540:720},frameRate:{ideal:30,max:30}},audio:false},
+      {video:{facingMode:'user'},audio:false},
+      {video:true,audio:false}
+    ];
+    let lastErr=null;
+    for(const c of tries){try{stream=await navigator.mediaDevices.getUserMedia(c);break;}catch(e){lastErr=e;if(e?.name==='NotAllowedError'||e?.name==='SecurityError')break;}}
+    if(!stream){go.disabled=false;cb.disabled=false;const e=lastErr;
+      camFail(e&&e.name==='NotAllowedError'?'你刚才没允许摄像头。想用手捏：在 Safari 地址栏点「大小/网站设置」把摄像头改成允许，再点再试一次；不想开就先用手指捏。'
+        :(e&&e.name==='NotFoundError'?'没找到摄像头。检查一下有没有被别的 App 占着，再点再试一次；或者先用手指捏。'
+        :(e&&e.name==='NotReadableError'?'摄像头被别的 App 占着了。关掉正在用摄像头的 App，再点再试一次；或者先用手指捏。'
+        :'摄像头没打开（'+((e&&(e.message||e.name))||'未知原因')+'）。可以再试一次，或者先用手指捏。')));return;}
     video.srcObject=stream;try{await video.play();}catch(e){}
     if(!video.videoWidth)await new Promise(r=>video.addEventListener('loadedmetadata',r,{once:true}));
     vw=video.videoWidth||1280;vh=video.videoHeight||720;
     if(!landmarker){
-      say('正在加载手部识别…');
+      say('摄像头开了，正在加载手部识别…第一次会慢一点。');
+      showHud('load','正在加载手部识别','第一次加载模型会慢一点，稍等',0.5);
       try{landmarker=(await createHandTracker()).landmarker;}
-      catch(e){go.disabled=false;cb.disabled=false;stopCam();say('手部识别没加载出来：'+((e&&e.message)||e),true);return;}
+      catch(e){go.disabled=false;cb.disabled=false;stopCam();camFail('手部识别没加载出来，可能是网络慢。点再试一次，或者先用手指捏。（'+((e&&e.message)||e)+'）');return;}
     }
     say('');camOn=true;$('#start').hidden=true;cb.disabled=false;cb.textContent='关掉摄像头';$('#recBtn').hidden=false;
     $('#preview').hidden=!skelOn;fitPreview();syncCamClasses();
+    showHud('wait','把手伸到摄像头前','张开手掌停半秒，拿起捏捏',0);
   }
   function stopCam(){
     getModel()?.endStretch?.('hands');
     if(stream){for(const t of stream.getTracks())t.stop();stream=null;}
     video.srcObject=null;camOn=false;
     for(const sd of ['R','L']){const h=HANDS[sd];h.on=false;h.st='idle';h.arm=0;h.armFist=false;releaseHand(h);}
-    $('#preview').hidden=true;$('#camBtn').textContent='打开摄像头';$('#recBtn').hidden=true;
+    $('#preview').hidden=true;$('#camBtn').textContent='打开摄像头，用手捏';$('#recBtn').hidden=true;hideHud();stretchBase=0;stretchAmt=0;
   }
   window.__camReady=true;window.__bindTap($('#goBtn'),startCam);
   window.__bindTap($('#mouseBtn'),()=>{$('#start').hidden=true;});
+  window.__bindTap($('#retryCamBtn'),startCam);
+  window.__bindTap($('#fingerBtn'),()=>{$('#start').hidden=true;hideHud();});
   // 手机上：没有空格键和鼠标，开场说明换成手机的说法；手机要立起来，两只手才能都空出来
   if(isCoarse){
-    $('#mouseBtn').textContent='先用手指试试';
-    $('#start').querySelector('p').textContent='把手机立起来，前置摄像头对着你。先握一下拳再张开，把它拿起来；之后它一直握在你手里：四根手指在后面托着，拇指在前面，慢慢握紧就是在捏。';
+    $('#mouseBtn').textContent='没有摄像头，先用手指';
+    $('#start .lead').textContent='把手机立起来，前置摄像头对着你。张开手掌拿起它，拇指对准位置，慢慢握拳就是在捏；双手握住往外拉还能拉伸。画面只在本机识别，不上传。';
   }
   window.__bindTap($('#camBtn'),()=>{if(camOn){stopCam();syncCamClasses();}else startCam();});
   window.__bindTap($('#skelBtn'),()=>{
@@ -120,7 +155,7 @@ function createGestureInput({THREE, camera, fingers, getModel, getToy, soft, fee
   }
 
   const SOLO_SPREAD=1.7;
-  const ARM_T=0.8;        // 张开手掌停多久算“拿起来”（秒）
+  const ARM_T=0.45;       // 张开手掌停多久算“拿起来”（秒）
   // 拿起来那一刻每根手指的弯曲当作 0，之后只看比那时多弯了多少
   function relCurl(h,k){return clamp((h.curl[k]-h.base[k])/Math.max(0.3,1-h.base[k]),0,1);}
   function pickUp(h){
@@ -137,20 +172,33 @@ function createGestureInput({THREE, camera, fingers, getModel, getToy, soft, fee
 
   function updateStretch() {
     const model=getModel();
-    if (!model.trackStretch) return;
     const {L, R} = HANDS;
-    const threshold = model.stretchSource === 'hands' ? 0.20 : 0.32;
-    const holds = h => h.on && !h.lost && h.st === 'hold' && (h.pinch || relGrip(h) > threshold);
-    const palm = (L.palmPx + R.palmPx) / 2;
+    const palm = (L.palmPx + R.palmPx) / 2 || 1;
     const span = (R.pcx - L.pcx) * vw / palm;
-    if (holds(L) && holds(R) && span > 0.65) {
-      const point=h=>({x:(h.pcx-0.5)*vw/palm,y:(0.62-h.pcy)*vh/palm});
-      model.trackStretch('hands',point(L),point(R));
-      if(model.stretching && model.stretchSource==='hands')
-        for(const hand of [L,R])if(hand.thumb?.on)hand.thumb.pullGrip=true;
-    } else {
-      model.endStretch('hands');
+    const gripping=h=>h.on&&!h.lost&&h.st==='hold'&&(h.pinch||relGrip(h)>0.22);
+    if(model.trackStretch){
+      const threshold = model.stretchSource === 'hands' ? 0.20 : 0.32;
+      const holds = h => h.on && !h.lost && h.st === 'hold' && (h.pinch || relGrip(h) > threshold);
+      if (holds(L) && holds(R) && span > 0.65) {
+        const point=h=>({x:(h.pcx-0.5)*vw/palm,y:(0.62-h.pcy)*vh/palm});
+        model.trackStretch('hands',point(L),point(R));
+        if(model.stretching && model.stretchSource==='hands')
+          for(const hand of [L,R])if(hand.thumb?.on)hand.thumb.pullGrip=true;
+        stretchAmt=clamp(span-0.65,0,1);
+      } else {model.endStretch('hands');stretchAmt=0;}
+      return;
     }
+    // 其余款（袋装/软体/茶叶蛋）：双手握住往外拉 = 两侧按压点被拖向外，靠摩擦把包装袋/本体拉开。
+    if(gripping(L)&&gripping(R)&&L.thumb?.on&&R.thumb?.on&&span>0.65){
+      if(!stretchBase)stretchBase=span;
+      stretchAmt=clamp((span-stretchBase)/Math.max(0.5,stretchBase),0,0.8);
+      const out=HW*0.52+stretchAmt*HW*0.75;
+      for(const [h,sign] of [[L,-1],[R,1]]){
+        const f=h.thumb;f.pullGrip=true;f.bx=COM.x+sign*out;f.by=COM.y;f.sqx=f.bx;f.sqy=f.by;
+        if(model===soft){f.contact.set(f.bx,f.by,COM.z+f.zref);f.c.set(f.bx,f.by,COM.z+f.zref-f.r);}
+      }
+      if(stretchAmt>0.08)feedback.gesturePress?.(0.35+stretchAmt*0.5,stretchAmt*1.6);
+    }else{stretchBase=0;stretchAmt=0;}
   }
 
   const COM=new THREE.Vector3();
@@ -226,12 +274,15 @@ function createGestureInput({THREE, camera, fingers, getModel, getToy, soft, fee
       ghostHand(h,fr);
       // 还没拿起来：手怎么动都碰不到它。握一下拳（圈转一半）再张开（圈转满）就拿起来；也可以按空格键
       if(h.st==='idle'){
+        // GPT 表：张开手掌拿起。张开停 0.45 秒即拿起；先握拳再张开也认（老习惯不废）。
         if(h.grip>0.6){h.fistT+=dt;if(h.fistT>0.12&&!h.armFist){h.armFist=true;h.fistAge=0;}}else h.fistT=0;
-        if(h.armFist){
-          h.fistAge+=dt;h.arm=ARM_T*0.5;
-          if(h.grip<0.4)pickUp(h);
-          else if(h.fistAge>3){h.armFist=false;h.arm=0;}
-        }else h.arm=0;
+        if(h.grip<0.38){
+          h.arm+=dt;
+          if(h.armFist||h.arm>=ARM_T)pickUp(h);
+        }else{
+          h.arm=Math.max(0,h.arm-dt*2);
+          if(h.armFist){h.fistAge+=dt;if(h.fistAge>3){h.armFist=false;h.arm=0;}}
+        }
         releaseHand(h);
         continue;
       }
@@ -250,8 +301,11 @@ function createGestureInput({THREE, camera, fingers, getModel, getToy, soft, fee
       const tip=h.ghost[TIPS[0]], drag=getToy().dragThumb;
       if(drag){f.bx=tip[0];f.by=tip[1];}
       else if(!f.on){
-        f.bx=clamp(tip[0],COM.x-HW+0.15,COM.x+HW-0.15);
-        f.by=clamp(tip[1],COM.y-HH+0.12,COM.y+HH-0.12);
+        // 还没握紧时拇指/掌心位置就是瞄准点，移动手就换按压位置；握下去后锁定落点防滑。
+        const aimX=clamp(tip[0],COM.x-HW+0.15,COM.x+HW-0.15);
+        const aimY=clamp(tip[1],COM.y-HH+0.12,COM.y+HH-0.12);
+        f.bx=f.bx===undefined?aimX:f.bx+(aimX-f.bx)*0.55;
+        f.by=f.by===undefined?aimY:f.by+(aimY-f.by)*0.55;
       }
       const model=getModel(), liftToMove=h.moving&&!drag;
       if(!f.on && cu>PRESS_ON && !liftToMove){
@@ -271,7 +325,10 @@ function createGestureInput({THREE, camera, fingers, getModel, getToy, soft, fee
       }
       f.cp.copy(f.c);
       const t=clamp((cu-PRESS_OFF)/(1-PRESS_OFF-0.15),0,1);
-      f.p=t*t*(3-2*t);
+      const prevP=f.p||0;
+      f.p=t*t*(3-2*t); // 握多紧压多深
+      h.pressVel=dt>0?(f.p-prevP)/dt:0;h.pressDepth=f.p;
+      feedback.gesturePress?.(f.p,h.pressVel);
       if(model===soft){
         f.spread=solo?SOLO_SPREAD:1;
         soft.advanceThumb(f,f.p,COM.z,dt);
@@ -281,6 +338,20 @@ function createGestureInput({THREE, camera, fingers, getModel, getToy, soft, fee
       }
     }
   }
+  function updateHud(){
+    if(!camOn)return;
+    const hs=[HANDS.R,HANDS.L].filter(h=>h.on);
+    if(!hs.length){showHud('wait','没看到手','把手伸到摄像头前，张开手掌停半秒',0);return;}
+    const holds=hs.filter(h=>h.st==='hold');
+    if(!holds.length){
+      const arm=Math.max(...hs.map(h=>h.arm||0));
+      showHud('pick','张开手掌，拿起它','手掌对着摄像头停住，圈转满就拿起来',arm/ARM_T);return;
+    }
+    if(stretchAmt>0.08){showHud('stretch','双手往外拉！','拉得越开，包装袋绷得越紧；松开就恢复',stretchAmt/0.8);return;}
+    const depth=Math.max(0,...holds.map(h=>h.thumb?.on?(h.pressDepth||0):0));
+    if(depth>0.05)showHud('press',depth>0.75?'用力！脆皮要裂了':'正在捏…','握多紧压多深；连续挤压会裂壳爆汁，松开恢复',depth);
+    else showHud('hold',holds.length>1?'双手都拿住了':'拿住了','拇指对准想按的位置，慢慢握拳；双手握住可往外拉',0.12);
+  }
   const supportPoint=new THREE.Vector3();
   function drawOverlay(){
     const W=innerWidth,H=innerHeight;og.clearRect(0,0,W,H);
@@ -289,7 +360,7 @@ function createGestureInput({THREE, camera, fingers, getModel, getToy, soft, fee
       const col=side==='R'?'217,72,111':'43,138,126';
       const pad=getModel().supportPoint?.(side,supportPoint);
       // 你的手：按捏捏的大小画在它前面，跟你的手一模一样地动（拿起来前淡一些）
-      if(h.ghost&&h.ghostInit){
+      if(skelOn&&h.ghost&&h.ghostInit){ // 骨架开关同时控制捏捏上的手影和预览骨架
         const zf=pad?pad.z:COM.z+0.95,hold=h.st==='hold',tip=h.ghost[TIPS[0]];
         const ox=pad?pad.x-tip[0]:0,oy=pad?pad.y-tip[1]:0;
         const P=h.ghost.map(g=>{tmpV.set(g[0]+ox,g[1]+oy,zf).project(camera);return [(tmpV.x+1)/2*W,(1-tmpV.y)/2*H];});
@@ -355,7 +426,7 @@ function createGestureInput({THREE, camera, fingers, getModel, getToy, soft, fee
   }
 
   function reset() {
-    getModel()?.endStretch?.('hands');
+    getModel()?.endStretch?.('hands');stretchBase=0;stretchAmt=0;
     for(const h of Object.values(HANDS)){
       releaseHand(h);h.st='idle';h.arm=0;h.armFist=false;
     }
@@ -363,7 +434,7 @@ function createGestureInput({THREE, camera, fingers, getModel, getToy, soft, fee
   return {
     get active(){return camOn;}, reset,
     resize(){fitOverlay();fitPreview();},
-    update(dt){detectHands();if(camOn){updateHands(dt);updateStretch();}recordFrame();},
+    update(dt){detectHands();if(camOn){updateHands(dt);updateStretch();updateHud();}recordFrame();},
     draw:drawOverlay
   };
 }
