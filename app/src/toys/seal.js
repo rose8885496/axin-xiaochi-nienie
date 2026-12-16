@@ -5,45 +5,36 @@ const sealCandy = {
   shell: {thickness: 0.027, rough: 0.39, coat: 0.33, coatRough: 0.29, sheen: 0.06,
     edge: [0.96, 0.90, 0.80], edgeAmt: 0.44, speck: 0.012, grain: 0.12},
   core: '#f7ecd8', coreSheen: '#ffffff', chip: ['#ffffff', '#dbe9f5'], crumb: ['#f3e6cf', '#ffffff'],
+  uvAxis: 0,
   shape(x, y, z) {
-    const belly = 1.045 - 0.14 * y - 0.032 * z * z + 0.013 * x * y;
-    const bottom = Math.max(0, -y - 0.52);
-    const seated = Math.max(0, -z - 0.72);
-    // Two little fins are moulded into the cheeks, on the same surface as the brittle wax.
-    let radius = 1;
-    if (z > 0 && y < -0.18) {
-      const lon = (Math.atan2(Math.abs(x),z) - 0.80) * 0.76, lat = Math.asin(y) + 0.70;
-      const along = (0.82 * lon + 0.57 * lat) / 0.19, across = (0.57 * lon - 0.82 * lat) / 0.12;
-      radius += 0.13 * Math.exp(-0.85 * (along * along + across * across) ** 1.35);
-    }
-    return [radius * (1.135 * x * belly + 0.024 * y * y),
-      radius * (0.985 * y + 0.44 * bottom * bottom), radius * ((z >= 0 ? 1.015 : 0.79) * z + 0.86 * seated * seated)];
+    // 小圆柱奶糖：轴横放（x），两端圆润收口，没有海豹的鳍和肚子
+    const end = Math.pow(Math.abs(x), 6);
+    const radius = 0.74 * (1 - 0.38 * end) * (1 + 0.02 * Math.cos(3 * Math.atan2(z, y)));
+    const seated = Math.max(0, -z - 0.55);
+    return [1.28 * x, radius * y, radius * z + 0.55 * seated * seated];
   },
   draw(g, width, height) {
-    // 经典奶糖糖纸：蓝白红横条 + 红圆点，不照抄任何商标图案
-    const bands = ['#2E6DB4','#FFFFFF','#D8402E','#FFFFFF','#2E6DB4','#FFFFFF','#D8402E','#FFFFFF','#2E6DB4'];
-    const bh = height / bands.length;
-    bands.forEach((c, k) => { g.fillStyle = c; g.fillRect(0, k * bh, width, bh + 1); });
-    // 白色中段加红圆点和蓝波浪边，像老式糖纸的印刷纹样
+    // 经典奶糖糖纸：白底为主、蓝条纹，红只作小点缀（u 绕糖一周，v 沿糖身）
+    g.fillStyle = '#FBFCFE'; g.fillRect(0, 0, width, height);
+    // 沿糖身方向的蓝条纹（绕一周等距）
+    g.fillStyle = '#2E6DB4';
+    for (let k = 0; k < 8; k++) g.fillRect(k / 8 * width, 0, width / 8 * 0.34, height);
+    g.fillStyle = 'rgba(46,109,180,0.35)';
+    for (let k = 0; k < 8; k++) g.fillRect((k + 0.42) / 8 * width, 0, width / 8 * 0.10, height);
+    // 两端近扭结处各一道蓝环
+    g.fillStyle = '#2E6DB4';
+    g.fillRect(0, height * 0.06, width, height * 0.045);
+    g.fillRect(0, height * 0.895, width, height * 0.045);
+    // 红色小圆点稀疏点缀在白格里
     g.fillStyle = '#D8402E';
-    for (let k = 0; k < 14; k++) {
-      const x = (k + 0.5) / 14 * width;
-      g.beginPath(); g.ellipse(x, height * 0.50, height * 0.045, height * 0.045, 0, 0, 6.29); g.fill();
-      g.beginPath(); g.ellipse(x + width / 28, height * 0.28, height * 0.030, height * 0.030, 0, 0, 6.29); g.fill();
-      g.beginPath(); g.ellipse(x + width / 28, height * 0.72, height * 0.030, height * 0.030, 0, 0, 6.29); g.fill();
-    }
-    g.strokeStyle = '#2E6DB4'; g.lineWidth = Math.max(4, height * 0.012);
-    for (const yy of [0.385, 0.615]) {
+    for (let k = 0; k < 8; k++) for (const yy of [0.30, 0.52, 0.74]) {
       g.beginPath();
-      for (let px = 0; px <= width; px += 8) {
-        const y = height * yy + Math.sin(px / width * Math.PI * 14) * height * 0.016;
-        px === 0 ? g.moveTo(px, y) : g.lineTo(px, y);
-      }
-      g.stroke();
+      g.ellipse((k + 0.68) / 8 * width, height * yy, height * 0.026, height * 0.026, 0, 0, 6.29);
+      g.fill();
     }
     // 糖纸高光
     const sheen = g.createLinearGradient(0, 0, width, 0);
-    sheen.addColorStop(0, 'rgba(255,255,255,0)'); sheen.addColorStop(0.5, 'rgba(255,255,255,0.20)'); sheen.addColorStop(1, 'rgba(255,255,255,0)');
+    sheen.addColorStop(0, 'rgba(255,255,255,0)'); sheen.addColorStop(0.5, 'rgba(255,255,255,0.16)'); sheen.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = sheen; g.fillRect(0, 0, width, height);
   }
 };

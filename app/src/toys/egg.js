@@ -15,17 +15,17 @@ function createBurstEgg(THREE, environment, events) {
     return (Math.abs(Math.cos(a) / w) ** n + Math.abs(Math.sin(a) / h) ** n) ** (-1 / n);
   }
   function whiteRadius(a) {
-    return superRadius(a, 1.08, 1.005, 3.55) * (1 + 0.017 * Math.sin(3 * a + 0.8)
+    return superRadius(a, 0.86, 1.02, 2.35) * (1 + 0.017 * Math.sin(3 * a + 0.8)
       + 0.012 * Math.sin(5 * a - 0.55) + 0.007 * Math.cos(9 * a));
   }
   function waxRadius(a) {
-    return superRadius(a, 0.625, 0.602, 2.25) * (1 + 0.029 * Math.cos(3 * a - 0.7)
+    return superRadius(a, 0.70, 0.84, 2.15) * (1 + 0.029 * Math.cos(3 * a - 0.7)
       - 0.015 * Math.sin(5 * a + 0.4) + 0.012 * Math.cos(7 * a + 1.2));
   }
   function whiteTop(x, y) {
     const a = Math.atan2(y, x), r = Math.hypot(x, y) / whiteRadius(a);
     const pillow = Math.exp(-(((r - 0.765) / 0.265) ** 2));
-    return 0.261 + (0.089 + 0.013 * Math.sin(3 * a) - 0.009 * Math.cos(7 * a)) * pillow
+    return 0.30 + (0.13 + 0.013 * Math.sin(3 * a) - 0.009 * Math.cos(7 * a)) * pillow
       - 0.053 * smooth(0.89, 0.987, r) + 0.008 * Math.sin(4.1 * x + 2.8 * y);
   }
   function domeFraction(x, y) {
@@ -51,7 +51,31 @@ function createBurstEgg(THREE, environment, events) {
     const s = 1024, canvas = document.createElement('canvas');
     canvas.width = canvas.height = s;
     const g = canvas.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, s, s);
+    g.fillStyle = '#e8cf9f'; g.fillRect(0, 0, s, s);
+    // 茶汤浸染的深浅斑块
+    for (let i = 0; i < 260; i++) {
+      const x = random() * s, y = random() * s, r = 20 + random() * 90;
+      const grad = g.createRadialGradient(x, y, 0, x, y, r);
+      const tone = random() < 0.55 ? '150,96,44' : '240,220,180';
+      grad.addColorStop(0, 'rgba(' + tone + ',' + (0.10 + random() * 0.16) + ')');
+      grad.addColorStop(1, 'rgba(' + tone + ',0)');
+      g.fillStyle = grad; g.beginPath(); g.arc(x, y, r, 0, 6.29); g.fill();
+    }
+    // 茶叶蛋招牌裂纹：深褐细网纹，随机游走分叉
+    g.lineCap = 'round';
+    for (let i = 0; i < 130; i++) {
+      let x = random() * s, y = random() * s, a = random() * tau;
+      g.strokeStyle = 'rgba(84,48,20,' + (0.35 + random() * 0.4) + ')';
+      g.lineWidth = 1 + random() * 2.4;
+      g.beginPath(); g.moveTo(x, y);
+      const steps = 6 + Math.floor(random() * 12);
+      for (let k = 0; k < steps; k++) {
+        a += (random() - 0.5) * 1.15;
+        x += Math.cos(a) * (14 + random() * 30); y += Math.sin(a) * (14 + random() * 30);
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
     const colours = ['#5a3418', '#6e421f', '#7d4f24', '#4c2c14', '#8a5a2b', '#65401f', '#3f2410']; // 茶叶裂纹的深褐
     function flake(x, y, length, width, a) {
       g.save(); g.translate((0.5 + x / 2.8) * s, (0.5 - y / 2.8) * s);
@@ -101,7 +125,7 @@ function createBurstEgg(THREE, environment, events) {
   const whiteMat = new THREE.MeshPhysicalMaterial({vertexColors: true,
     roughness: 0.50, clearcoat: 0.13, clearcoatRoughness: 0.28, envMapIntensity: 0.55});
   const waxMat = new THREE.MeshPhysicalMaterial({map: herbs, vertexColors: true,
-    color: '#e0aa6a', transmission: 0.51, thickness: 0.030, ior: 1.43,
+    color: '#c98d52', transmission: 0.34, thickness: 0.030, ior: 1.43,
     attenuationColor: '#c98a4b', attenuationDistance: 0.48,
     roughness: 0.29, clearcoat: 0.34, clearcoatRoughness: 0.19, envMapIntensity: 0.60});
   waxMat.onBeforeCompile = shader => {
@@ -183,7 +207,7 @@ function createBurstEgg(THREE, environment, events) {
   function ring(n, fn) {
     return Array.from({length: n}, (_, i) => fn(tau * i / n, i));
   }
-  const cream = new THREE.Color('#e9c493'), rim = new THREE.Color('#9c6530'); // 茶染蛋白与茶色边缘
+  const cream = new THREE.Color('#dfb57e'), rim = new THREE.Color('#8a5527'); // 茶染蛋白与茶色边缘
   function makeWhite() {
     const b = surface(whiteMat, '茶染蛋白');
     let last = b.add(0, 0, whiteTop(0, 0), cream, {height: 1});
@@ -347,7 +371,7 @@ function createBurstEgg(THREE, environment, events) {
       const dx = Math.cos(a), dy = Math.sin(a), r = .986 * waxRadius(a) * t;
       const x = cx + r * dx, y = cy + r * dy, h = capRise(domeFraction(x,y)) / .385;
       const base = whiteTop(x,y), lip = smooth(.77,1,t);
-      const z = base + .008 + h*.385*(1+.07*x-.04*y) - .055 - .014*lip;
+      const z = base + .008 + h*.385*(1+.07*x-.04*y) - .028 - .014*lip; // 溏心贴近壳面，裂开前透一点橙
       colour.copy(tangerine).lerp(deepOrange,.46*lip+.10*(1+Math.sin(9*x-3*y)));
       return b.add(x,y,z,colour,{t, i, dx, dy, bulge:h});
     }
