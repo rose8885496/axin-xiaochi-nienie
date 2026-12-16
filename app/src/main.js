@@ -13,8 +13,19 @@ function startSqueezeGame(THREE, RoomEnvironment) {
   // 不再传；抗锯齿失败再关抗锯齿。真因写进横幅，不再统一甩锅「没打开 WebGL」。
   const ctxErrors=[];
   canvas.addEventListener('webglcontextcreationerror',e=>{if(e.statusMessage)ctxErrors.push(e.statusMessage);});
+  // iPad 桌面级 UA 也算触屏大屏：pointer 粗细 + 触点 + 屏幕宽三路判断，不只看 UA。
+  const isTouchBig = (matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints>1) &&
+    Math.max(screen.width,screen.height)>=768;
+  window.__cuipiTouchBig=isTouchBig;
   function makeContext(){
-    const tries=[
+    // iPad 先用无抗锯齿极简参数建上下文（大屏抗锯齿 FBO 最容易被 Safari 拒/回收），
+    // 其余设备保持原顺序。逐级重试，任一成功即可。
+    const tries=isTouchBig?[
+      {antialias:false,alpha:false,depth:true,stencil:false,failIfMajorPerformanceCaveat:false},
+      {antialias:false,failIfMajorPerformanceCaveat:false},
+      undefined,
+      {antialias:true,alpha:false,depth:true,stencil:false,failIfMajorPerformanceCaveat:false}
+    ]:[
       {antialias:true,alpha:false,depth:true,stencil:false,failIfMajorPerformanceCaveat:false},
       {antialias:false,alpha:false,depth:true,stencil:false,failIfMajorPerformanceCaveat:false},
       {antialias:false,failIfMajorPerformanceCaveat:false},
@@ -28,7 +39,7 @@ function startSqueezeGame(THREE, RoomEnvironment) {
   try{
     const gl=makeContext();
     if(!gl)throw new Error('webgl2 context null'+(ctxErrors.length?'（'+ctxErrors.join('；')+'）':''));
-    renderer=new THREE.WebGLRenderer({canvas,context:gl,antialias:true});
+    renderer=new THREE.WebGLRenderer({canvas,context:gl,antialias:!isTouchBig});
   }catch(e){
     window.__cuipiFailed=true;const f=$('#fail');
     f.textContent='3D 没启动起来：这个浏览器这次没给到 WebGL2 画面。可以关掉其他标签页后刷新再试；如果还不行，把这行字截图发我。（上下文创建失败：'+(e&&e.message?e.message:e)+'）';
@@ -36,27 +47,30 @@ function startSqueezeGame(THREE, RoomEnvironment) {
   }
   // 云浏览器/无图形加速时上下文可能中途被回收：画面停住但选款还活着，明确告诉用户刷新，别装作没事。
   canvas.addEventListener('webglcontextlost',()=>{const f=$('#fail');f.textContent='3D 画面中断了（图形加速被回收）。刷新页面再试。';f.hidden=false;});
-  const dpr=Math.min(window.devicePixelRatio||1,matchMedia('(pointer: coarse)').matches?1.5:2); // iPad 降像素比防主线程卡死
+  const dpr=Math.min(window.devicePixelRatio||1,isTouchBig?1.25:matchMedia('(pointer: coarse)').matches?1.5:2); // iPad 降像素比防上下文被回收
   renderer.setPixelRatio(dpr);
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   const scene=new THREE.Scene();
   const camera=new THREE.PerspectiveCamera(30,1,0.1,80);
-  const pmrem=new THREE.PMREMGenerator(renderer);
-  const room=new RoomEnvironment(renderer);
-  scene.environment=pmrem.fromScene(room,0.04).texture;
-  room.dispose();pmrem.dispose();
+  if(!isTouchBig){
+    const pmrem=new THREE.PMREMGenerator(renderer);
+    const room=new RoomEnvironment(renderer);
+    scene.environment=pmrem.fromScene(room,0.04).texture;
+    room.dispose();pmrem.dispose();
+  } // iPad 跳过 PMREM 环境烘焙（额外渲染目标），靠直射光+环境光，视觉接近、上下文更稳
   scene.background=new THREE.Color();
   const sun=new THREE.DirectionalLight(0xffffff,1.5);
   sun.position.set(-2.4,6,3.2);sun.castShadow=true;
-  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.mapSize.set(isTouchBig?512:1024,isTouchBig?512:1024);
   Object.assign(sun.shadow.camera,{left:-3.2,right:3.2,top:3.2,bottom:-3.2,near:1,far:16});
   sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.025;
   scene.add(sun,sun.target);
+  if(isTouchBig)scene.add(new THREE.HemisphereLight(0xfff6e8,0xd8c4a8,0.85)); // 无 PMREM 时补环境光
 
   const fingers = new Map();
   const events = {cracks:0, crush:0, land:0, ticks:0, squish:0};
-  let pressId = 0, toyId, model, appleStack, eggModel, osmanthusTable, appleCount = 1;
+  let pressId = 0, toyId, model, appleStack, eggModel, appleCount = 1;
   const nextId = () => ++pressId;
   const getModel = () => model;
   const feedback = createToyFeedback(fingers, () => model?.audio?.stop(true));
@@ -91,7 +105,6 @@ function startSqueezeGame(THREE, RoomEnvironment) {
     }
   }
   function selectToy(id) {
-    if (toyId === 'osmanthus' && id !== 'osmanthus') osmanthusTable?.setVisible(false); // 缓存不销毁，切回秒开
     if (toyId === 'apple' && id !== 'apple') appleStack.clear();
     toyId = Object.hasOwn(toys, id) ? id : 'tomato';
     const toy = toys[toyId];
@@ -109,10 +122,6 @@ function startSqueezeGame(THREE, RoomEnvironment) {
       case 'egg':
         model = eggModel ??= createBurstEgg(THREE, scene.environment, events);
         model.scene.background.set(toy.background);
-        break;
-      case 'osmanthus':
-        model = osmanthusTable ??= new OsmanthusTable(THREE, $('#ov'), feedback.output, k => feedback.vibrate('crack', k));
-        model.setVisible(true);
         break;
       default:
         model = soft;
@@ -148,9 +157,18 @@ function startSqueezeGame(THREE, RoomEnvironment) {
   let requestedToy = new URLSearchParams(location.search).get('toy');
   try { requestedToy ??= localStorage.getItem('cuipi-toy'); } catch {}
   selectToy(requestedToy);
-  let last = performance.now();
+  let last = performance.now(), frameFailed=false;
   function frame(now) {
     requestAnimationFrame(frame);
+    if(frameFailed)return;
+    try{ frameStep(now); }catch(e){
+      frameFailed=true;window.__cuipiFailed=true;
+      const f=$('#fail');
+      f.textContent='3D 画面出错了，把这行字截图发我就能定位。（'+(e&&e.message?e.message:e)+'）';
+      f.hidden=false;
+    }
+  }
+  function frameStep(now) {
     const dt = Math.min((now-last)/1000, model === soft ? 1/30 : 0.10);
     last = now;
     if (dt <= 0) return;
@@ -163,6 +181,6 @@ function startSqueezeGame(THREE, RoomEnvironment) {
   }
   window.__cuipiReady = true;
   $('#fail').hidden = true; // 慢载入横幅在真正启动后收掉，不再假报失败
-  // 不预载酒酿圆子：第二个 WebGL2 上下文+GLB 常驻会压垮 iPhone，选到圆子时才懒建（selectToy 里 ??=）。
+  // 酒酿圆子已改主场景原生软体，不再有 iframe/GLB/第二 WebGL 上下文。
   requestAnimationFrame(frame);
 }
